@@ -73,7 +73,7 @@ Mode pengerjaan individu: ketiga peran dipegang orang yang sama.
 
 Papan Scrum: <https://github.com/users/Rofidevv/projects/2>
 
-Lima kolom: Product backlog, Sprint ini, Sedang, Dicek, Selesai. 
+Lima kolom: Product backlog, Sprint ini, Sedang dikerjakan, Dicek, Selesai. 
 
 Product backlog berisi 13 user story (R-01 sampai R-13) dan kartu Sprint 1 (S1-01 sampai S1-06). Field **Sprint** di papan (Sprint 1, Sprint 2) mencatat sprint tempat kartu dikerjakan; kolom Sprint ini dipakai ulang setiap sprint.
 
