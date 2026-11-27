@@ -75,9 +75,11 @@ Papan Scrum: <https://github.com/users/Rofidevv/projects/2>
 
 Lima kolom: Product backlog, Sprint ini, Sedang, Dicek, Selesai. 
 
-Product backlog berisi 13 user story (R-01 sampai R-13) dan kartu Sprint 1 (S1-01 sampai S1-06).
+Product backlog berisi 13 user story (R-01 sampai R-13) dan kartu Sprint 1 (S1-01 sampai S1-06). Field **Sprint** di papan (Sprint 1, Sprint 2) mencatat sprint tempat kartu dikerjakan; kolom Sprint ini dipakai ulang setiap sprint.
 
-## 8. Sprint 1
+## 8. Sprint
+
+### Sprint 1
 
 **Sprint goal:** Matriks fitur x platform, wireframe adaptif, dan app skeleton LaporFas yang berjalan di Android dan Chrome, sehingga sprint 2 bisa langsung mengisi fitur.
 
@@ -91,6 +93,23 @@ Product backlog berisi 13 user story (R-01 sampai R-13) dan kartu Sprint 1 (S1-0
 | #17 | App skeleton: enam layar dengan judul dan navigasi | `flutter run -d chrome` dan `flutter run -d <android>` membuka 6 layar; isi masih data contoh. |
 | #18 | Satu layar adaptif Daftar-Detail dengan data contoh | Pada lebar >= 840 daftar dan detail berdampingan; pada lebar < 600 hanya satu panel; memakai `LayoutBuilder`, tanpa cabang `Platform.isAndroid`. |
 | #19 | Draf bentuk API: 3 endpoint dan contoh JSON | README memuat dua entitas berelasi, tiga endpoint, dan contoh JSON; sudah dibaca satu orang lain. |
+
+### Sprint 2
+
+**Tanggal:** 27 November 2026 (satu hari).
+
+**Sprint goal:** Mahasiswa bisa memindai QR ruang, melihat laporan terbuka, membuat laporan dengan foto, dan mendukung laporan dari Android memakai data backend, dengan daftar dan detail yang tampil adaptif di HP dan desktop.
+
+**Sprint backlog** (kartu fitur):
+
+| Kartu | Pekerjaan | Selesai bila |
+| --- | --- | --- |
+| #1 | R-01 Pindai QR ruang dan lihat laporan terbuka | QR ruang menampilkan hanya laporan ruang itu yang belum Ditutup, paling lambat 3 detik; QR tidak dikenali menampilkan "Ruang tidak dikenali" dan tombol "Coba lagi". |
+| #2 | R-02 Buat laporan baru dengan foto | Form menolak judul kosong atau foto belum dipilih; laporan muncul di daftar ruang paling lambat 5 detik setelah "Simpan"; foto lebih dari 5 MB ditolak dengan "Ukuran foto maksimal 5 MB" tanpa menghapus isi form. |
+| #3 | R-03 Dukungan "saya juga mengalami" sekali per NIM | Dukungan bertambah tepat 1 dan tombol menjadi "Sudah didukung"; NIM yang sama ditolak 409 dengan pesan "Kamu sudah mendukung laporan ini"; angka di Android dan web publik sama paling lambat 10 detik. |
+| #7 | R-07 Daftar dan detail adaptif di HP dan desktop | Pada lebar >= 840 px daftar dan detail berdampingan tanpa scroll horizontal; pada lebar < 600 px hanya satu panel dan detail terbuka sebagai halaman penuh dengan tombol kembali; breakpoint memakai `LayoutBuilder`, tanpa `Platform.isAndroid`/`Platform.isIOS`. |
+
+Setiap kartu mengikuti Definition of Done (bagian 10). Kartu yang belum memenuhinya di akhir sprint kembali ke Product backlog.
 
 ## 9. Draf Bentuk API
 
