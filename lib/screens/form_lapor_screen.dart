@@ -32,8 +32,13 @@ class _FormLaporScreenState extends State<FormLaporScreen> {
   }
 
   Future<void> _pilihFoto(ImageSource sumber) async {
-    // Tanpa imageQuality/maxWidth supaya batas 5 MB diperiksa pada file asli.
-    final f = await ImagePicker().pickImage(source: sumber);
+    // Foto kamera diperkecil supaya tersimpan ≤ 5 detik (#2); galeri tetap asli agar batas 5 MB berlaku pada file asli.
+    final kamera = sumber == ImageSource.camera;
+    final f = await ImagePicker().pickImage(
+      source: sumber,
+      maxWidth: kamera ? 1600 : null,
+      imageQuality: kamera ? 80 : null,
+    );
     if (f == null) return;
     final ukuran = await f.length();
     if (!mounted) return;
