@@ -1,0 +1,74 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+import 'models.dart';
+
+const apiBase = String.fromEnvironment('API', defaultValue: 'https://pbp-proyek-raung.onrender.com');
+
+// Diganti MockClient di widget test.
+http.Client klien = http.Client();
+
+class ApiGagal implements Exception {
+  ApiGagal(this.kode, this.pesan);
+  final int kode;
+  final String pesan;
+
+  @override
+  String toString() => pesan;
+}
+
+String pesanGalat(Object e) => e is ApiGagal ? e.pesan : 'Tidak bisa menghubungi server. Periksa koneksi.';
+
+Uri _uri(String path) => Uri.parse('$apiBase$path');
+
+const _jsonHeader = {'content-type': 'application/json'};
+
+dynamic _json(http.Response r) {
+  dynamic isi;
+  try {
+    isi = jsonDecode(utf8.decode(r.bodyBytes));
+  } on FormatException {
+    isi = null;
+  }
+  if (r.statusCode >= 400 || isi == null) {
+    final detail = isi is Map ? isi['detail'] : null;
+    throw ApiGagal(r.statusCode, detail is String ? detail : 'Server menolak permintaan (${r.statusCode})');
+  }
+  return isi;
+}
+
+Future<List<Ruang>> ambilRuang() async =>
+    [for (final j in _json(await klien.get(_uri('/ruang')))) Ruang.fromJson(j)];
+
+Future<List<Laporan>> ambilLaporan() async =>
+    [for (final j in _json(await klien.get(_uri('/laporan')))) Laporan.fromJson(j)];
+
+Future<List<Laporan>> ambilLaporanRuang(String kode) async => [
+      for (final j in _json(await klien.get(_uri('/ruang/${Uri.encodeComponent(kode)}/laporan'))))
+        Laporan.fromJson(j)
+    ];
+
+Future<Laporan> buatLaporan({
+  required String ruang,
+  required String judul,
+  required String deskripsi,
+  required String nim,
+}) async =>
+    Laporan.fromJson(_json(await klien.post(
+      _uri('/laporan'),
+      headers: _jsonHeader,
+      body: jsonEncode({'ruang': ruang, 'judul': judul, 'deskripsi': deskripsi, 'nim_pelapor': nim}),
+    )));
+
+Future<void> unggahFoto(int id, Uint8List data, String tipe) async =>
+    _json(await klien.put(_uri('/laporan/$id/foto'), headers: {'content-type': tipe}, body: data));
+
+Future<void> hapusLaporan(int id) async => _json(await klien.delete(_uri('/laporan/$id')));
+
+Future<Laporan> dukung(int id, String nim) async => Laporan.fromJson(_json(await klien.post(
+      _uri('/laporan/$id/dukungan'),
+      headers: _jsonHeader,
+      body: jsonEncode({'nim': nim}),
+    )));

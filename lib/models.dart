@@ -20,11 +20,12 @@ enum Urgensi {
 
 // Urutan dari layak ke tidak layak; index dipakai LabelTingkat.
 enum KelayakanRuang {
-  layak('Layak'),
-  adaLaporanTerbuka('Ada laporan terbuka'),
-  tidakLayak('Tidak layak');
+  layak('layak', 'Layak'),
+  adaLaporanTerbuka('ada_laporan_terbuka', 'Ada laporan terbuka'),
+  tidakLayak('tidak_layak', 'Tidak layak');
 
-  const KelayakanRuang(this.label);
+  const KelayakanRuang(this.kode, this.label);
+  final String kode;
   final String label;
 }
 
@@ -35,6 +36,13 @@ class Ruang {
     required this.jadwalPakai,
     required this.statusKelayakan,
   });
+
+  factory Ruang.fromJson(Map<String, dynamic> j) => Ruang(
+        kode: j['kode'],
+        gedung: j['gedung'],
+        jadwalPakai: j['jadwal_pakai'],
+        statusKelayakan: KelayakanRuang.values.firstWhere((k) => k.kode == j['status_kelayakan']),
+      );
 
   final String kode;
   final String gedung;
@@ -55,6 +63,19 @@ class Laporan {
     required this.dukungan,
     required this.dibuatPada,
   });
+
+  factory Laporan.fromJson(Map<String, dynamic> j) => Laporan(
+        id: j['id'],
+        ruang: j['ruang'],
+        judul: j['judul'],
+        deskripsi: j['deskripsi'],
+        fotoUrl: j['foto_url'],
+        status: StatusLaporan.values.firstWhere((s) => s.label == j['status']),
+        urgensi: Urgensi.values.firstWhere((u) => u.label == j['urgensi']),
+        nimPelapor: j['nim_pelapor'],
+        dukungan: j['dukungan'],
+        dibuatPada: DateTime.parse(j['dibuat_pada']),
+      );
 
   final int id;
   final String ruang; // kode Ruang

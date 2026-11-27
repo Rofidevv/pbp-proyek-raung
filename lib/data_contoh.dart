@@ -1,26 +1,5 @@
 import 'models.dart';
 
-final ruangContoh = <Ruang>[
-  const Ruang(
-    kode: 'VL 4A',
-    gedung: 'Gedung V',
-    jadwalPakai: 'Senin 08.00-09.40; Rabu 13.00-14.40',
-    statusKelayakan: KelayakanRuang.adaLaporanTerbuka,
-  ),
-  const Ruang(
-    kode: 'VL 4B',
-    gedung: 'Gedung V',
-    jadwalPakai: 'Selasa 10.00-11.40',
-    statusKelayakan: KelayakanRuang.layak,
-  ),
-  const Ruang(
-    kode: 'VL 4C',
-    gedung: 'Gedung V',
-    jadwalPakai: 'Kamis 07.00-09.30',
-    statusKelayakan: KelayakanRuang.tidakLayak,
-  ),
-];
-
 final laporanContoh = <Laporan>[
   Laporan(
     id: 12,
