@@ -103,10 +103,26 @@ def test_dukungan_sekali_per_nim(klien):
     r = klien.post(url, json={"nim": "249900001"})
     assert r.status_code == 201
     assert r.json()["dukungan"] == 2
-    assert klien.post(url, json={"nim": "249900001"}).status_code == 409
+    ganda = klien.post(url, json={"nim": "249900001"})
+    assert ganda.status_code == 409 and ganda.json()["detail"] == "Kamu sudah mendukung laporan ini"
     assert klien.post(url, json={"nim": "243401009"}).status_code == 409
     assert klien.post(url, json={"nim": "12"}).status_code == 422
     assert klien.post("/laporan/9999/dukungan", json={"nim": "249900001"}).status_code == 404
+
+
+def test_foto_laporan(klien):
+    lap = buat(klien)
+    url = f"/laporan/{lap['id']}/foto"
+    assert klien.get(url).status_code == 404
+    r = klien.put(url, content=b"\xff\xd8abc", headers={"content-type": "image/jpeg"})
+    assert r.status_code == 200 and r.json()["foto_url"] == url
+    g = klien.get(url)
+    assert g.content == b"\xff\xd8abc" and g.headers["content-type"] == "image/jpeg"
+    besar = klien.put(url, content=b"0" * (5 * 1024 * 1024 + 1), headers={"content-type": "image/jpeg"})
+    assert besar.status_code == 413 and besar.json()["detail"] == "Ukuran foto maksimal 5 MB"
+    assert klien.put(url, content=b"abc", headers={"content-type": "text/plain"}).status_code == 415
+    assert klien.patch(f"/laporan/{lap['id']}/status", json={"status": "Diproses"}).status_code == 200
+    assert klien.put(url, content=b"\xff\xd8abc", headers={"content-type": "image/jpeg"}).status_code == 409
 
 
 def test_tutup_oleh_pelapor(klien):

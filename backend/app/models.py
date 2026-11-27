@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import JSON, ForeignKey, String, Text
+from sqlalchemy import JSON, ForeignKey, LargeBinary, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base, sekarang
@@ -51,6 +51,9 @@ class Laporan(Base):
     judul: Mapped[str] = mapped_column(String(120))
     deskripsi: Mapped[str] = mapped_column(Text)
     foto_url: Mapped[str | None] = mapped_column(String(500))
+    # shortcut: foto (maks 5 MB) disimpan di Neon; pindah ke object storage bila kuota 0,5 GB mendekati penuh
+    foto: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    foto_tipe: Mapped[str | None] = mapped_column(String(50))
     status: Mapped[str] = mapped_column(String(20), default=Status.MENUNGGU)
     urgensi: Mapped[str] = mapped_column(String(20))
     nim_pelapor: Mapped[str] = mapped_column(String(9))

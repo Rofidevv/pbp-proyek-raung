@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -34,6 +34,7 @@ app = FastAPI(title="LaporFas API", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 DB = Annotated[Session, Depends(get_db)]
+FOTO_MAKS = 5 * 1024 * 1024
 
 
 def cari_laporan(db: Session, id: int) -> Laporan:
@@ -140,11 +141,38 @@ def hapus_laporan(id: int, db: DB):
     return hasil
 
 
+@app.put("/laporan/{id}/foto", response_model=LaporanDetail)
+async def unggah_foto(id: int, request: Request, db: DB):
+    lap = cari_laporan(db, id)
+    pastikan_menunggu(lap)
+    tipe = request.headers.get("content-type", "")
+    if not tipe.startswith("image/"):
+        raise HTTPException(415, "Foto harus berupa gambar")
+    if int(request.headers.get("content-length", 0)) > FOTO_MAKS:
+        raise HTTPException(413, "Ukuran foto maksimal 5 MB")
+    data = await request.body()
+    if len(data) > FOTO_MAKS:
+        raise HTTPException(413, "Ukuran foto maksimal 5 MB")
+    if not data:
+        raise HTTPException(422, "Foto kosong")
+    lap.foto, lap.foto_tipe, lap.foto_url = data, tipe, f"/laporan/{id}/foto"
+    db.commit()
+    return lap
+
+
+@app.get("/laporan/{id}/foto")
+def foto_laporan(id: int, db: DB):
+    lap = cari_laporan(db, id)
+    if lap.foto is None:
+        raise HTTPException(404, f"Laporan {id} belum punya foto")
+    return Response(lap.foto, media_type=lap.foto_tipe)
+
+
 @app.post("/laporan/{id}/dukungan", response_model=LaporanKeluar, status_code=201)
 def dukung_laporan(id: int, body: NimMasuk, db: DB):
     lap = cari_laporan(db, id)
     if body.nim in lap.pendukung:
-        raise HTTPException(409, f"NIM {body.nim} sudah mendukung laporan ini")
+        raise HTTPException(409, "Kamu sudah mendukung laporan ini")
     # List baru, bukan append: SQLAlchemy tidak melacak perubahan di dalam kolom JSON.
     lap.pendukung = [*lap.pendukung, body.nim]
     db.commit()
