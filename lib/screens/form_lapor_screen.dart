@@ -86,7 +86,7 @@ class _FormLaporScreenState extends State<FormLaporScreen> {
       }
       if (!mounted) return;
       showFToast(context: context, title: const Text('Laporan tersimpan.'));
-      Navigator.pop(context, true);
+      Navigator.pop(context, lap);
     } catch (e) {
       if (mounted) showFToast(context: context, title: Text(pesanGalat(e)));
     } finally {

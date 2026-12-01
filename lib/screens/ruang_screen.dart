@@ -85,11 +85,13 @@ class _RuangScreenState extends State<RuangScreen> {
   Ruang? get _aktif => _ruang.where((r) => r.kode == _kode).firstOrNull;
 
   Future<void> _laporBaru() async {
-    final tersimpan = await Navigator.push<bool>(
+    final baru = await Navigator.push<Laporan>(
       context,
       MaterialPageRoute(builder: (_) => FormLaporScreen(ruang: _aktif!)),
     );
-    if (tersimpan == true && mounted) _buka(_kode!);
+    // Dari respons POST; GET ulang daftar memakan ±1 s dari batas 5 s (#2).
+    if (baru == null || !mounted || baru.ruang != _kode) return;
+    setState(() => _laporan = [baru, ...?_laporan]);
   }
 
   Widget _bagianLaporan(List<Laporan>? laporan) {
