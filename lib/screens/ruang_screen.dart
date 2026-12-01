@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../models.dart';
 import '../sesi.dart';
-import '../widgets/label_tingkat.dart';
+import '../widgets/baris_laporan.dart';
+import '../widgets/pelat_ruang.dart';
 import '../widgets/pesan_galat.dart';
 import 'detail_laporan_screen.dart';
 import 'form_lapor_screen.dart';
@@ -80,89 +82,143 @@ class _RuangScreenState extends State<RuangScreen> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final aktif = _ruang.where((r) => r.kode == _kode).firstOrNull;
-    final laporan = _laporan;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Pindai QR / Detail Ruang')),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 16,
-              crossAxisAlignment: WrapCrossAlignment.center,
+  Ruang? get _aktif => _ruang.where((r) => r.kode == _kode).firstOrNull;
+
+  Future<void> _laporBaru() async {
+    final tersimpan = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => FormLaporScreen(ruang: _aktif!)),
+    );
+    if (tersimpan == true && mounted) _buka(_kode!);
+  }
+
+  Widget _bagianLaporan(List<Laporan>? laporan) {
+    if (_galat != null) return PesanGalat(_galat!, onCobaLagi: _cobaLagi);
+    if (laporan == null) return const Center(child: FCircularProgress());
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Text('Laporan terbuka', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 8),
+            FBadge(variant: FBadgeVariant.secondary, child: Text('${laporan.length}')),
+          ],
+        ),
+        const SizedBox(height: 12),
+        if (laporan.isEmpty)
+          Center(
+            child: Column(
               children: [
-                const Text('Pilih ruang'),
-                DropdownButton<String>(
-                  value: aktif?.kode,
-                  hint: const Text('Pilih'),
-                  items: [
-                    for (final r in _ruang) DropdownMenuItem(value: r.kode, child: Text(r.kode)),
-                  ],
-                  onChanged: (k) => _buka(k!),
-                ),
-                if (hpAndroid)
-                  FilledButton.icon(
-                    icon: const Icon(Icons.qr_code_scanner),
-                    label: const Text('Pindai QR'),
-                    onPressed: _pindai,
-                  ),
+                Icon(FLucideIcons.circleCheck, size: 32, color: context.theme.colors.mutedForeground),
+                const SizedBox(height: 12),
+                const Text('Belum ada laporan terbuka di ruang ini.'),
               ],
             ),
+          )
+        else
+          FTileGroup(
+            children: [
+              for (final l in laporan)
+                barisLaporan(
+                  l,
+                  tampilRuang: false,
+                  onPress: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => DetailLaporanScreen(laporan: l)),
+                    );
+                    if (mounted) _buka(_kode!);
+                  },
+                ),
+            ],
           ),
-          if (aktif != null)
-            Card(
-              margin: const EdgeInsets.all(16),
-              child: ListTile(
-                title: Text(aktif.kode),
-                subtitle: Text('${aktif.gedung}\n${aktif.jadwalPakai}'),
-                isThreeLine: true,
-                trailing: LabelTingkat(aktif.statusKelayakan.label, tingkat: aktif.statusKelayakan.index),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final aktif = _aktif;
+    final laporan = _laporan;
+    final fab = hpAndroid && _galat == null && laporan != null;
+    final chip = [
+      for (final r in _ruang)
+        // Semantics, bukan FButton.selected: state selected mencerahkan primary sampai kontras 4.38.
+        Semantics(
+          selected: r.kode == _kode,
+          child: FButton(
+            variant: r.kode == _kode ? FButtonVariant.primary : FButtonVariant.secondary,
+            mainAxisSize: MainAxisSize.min,
+            onPress: () => _buka(r.kode),
+            child: Text(r.kode),
+          ),
+        ),
+    ];
+    final pelat = aktif != null && _galat == null ? PelatRuang(aktif, bawah: jadwalRuang(aktif)) : null;
+    final isi = LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= 840) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 360,
+                child: ListView(
+                  children: [
+                    Wrap(spacing: 8, runSpacing: 8, children: chip),
+                    const SizedBox(height: 16),
+                    ?pelat,
+                  ],
+                ),
+              ),
+              const SizedBox(width: 32),
+              Expanded(child: ListView(children: [_bagianLaporan(laporan)])),
+            ],
+          );
+        }
+        return ListView(
+          padding: EdgeInsets.only(bottom: fab ? 72 : 0),
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (i, c) in chip.indexed) ...[if (i > 0) const SizedBox(width: 8), c],
+                ],
               ),
             ),
-          Expanded(
-            child: _galat != null
-                ? PesanGalat(_galat!, onCobaLagi: _cobaLagi)
-                : laporan == null
-                    ? const Center(child: CircularProgressIndicator())
-                    : laporan.isEmpty
-                        ? const Center(child: Text('Belum ada laporan terbuka di ruang ini.'))
-                        : ListView(
-                            children: [
-                              for (final l in laporan)
-                                ListTile(
-                                  title: Text(l.judul),
-                                  subtitle: Text('${l.status.label} · ${l.dukungan} dukungan'),
-                                  trailing: LabelTingkat(l.urgensi.label, tingkat: l.urgensi.index),
-                                  onTap: () async {
-                                    await Navigator.push(
-                                      context,
-                                      MaterialPageRoute(builder: (_) => DetailLaporanScreen(laporan: l)),
-                                    );
-                                    if (mounted) _buka(_kode!);
-                                  },
-                                ),
-                            ],
-                          ),
-          ),
+            const SizedBox(height: 16),
+            if (pelat != null) ...[pelat, const SizedBox(height: 24)],
+            _bagianLaporan(laporan),
+          ],
+        );
+      },
+    );
+    return FScaffold(
+      header: FHeader(
+        title: const Text('Ruang'),
+        suffixes: [
+          if (hpAndroid)
+            FHeaderAction(icon: const Icon(FLucideIcons.scan), semanticsLabel: 'Pindai QR', onPress: _pindai),
         ],
       ),
-      floatingActionButton: hpAndroid && _galat == null && laporan != null
-          ? FloatingActionButton.extended(
-              icon: const Icon(Icons.add),
-              label: const Text('Lapor baru'),
-              onPressed: () async {
-                final tersimpan = await Navigator.push<bool>(
-                  context,
-                  MaterialPageRoute(builder: (_) => FormLaporScreen(ruang: _kode!)),
-                );
-                if (tersimpan == true && mounted) _buka(_kode!);
-              },
-            )
-          : null,
+      child: Stack(
+        children: [
+          isi,
+          if (fab)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: FButton(
+                mainAxisSize: MainAxisSize.min,
+                prefix: const Icon(FLucideIcons.plus),
+                onPress: _laporBaru,
+                child: const Text('Lapor baru'),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

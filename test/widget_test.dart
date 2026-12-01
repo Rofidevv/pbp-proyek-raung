@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -57,7 +58,7 @@ Future<void> _dukungDenganNim(WidgetTester tester, String nim) async {
   await tester.pumpAndSettle();
   await tester.tap(find.text('Saya juga mengalami'));
   await tester.pumpAndSettle();
-  await tester.enterText(find.byType(TextFormField).last, nim);
+  await tester.enterText(find.byType(EditableText).last, nim);
   await tester.tap(find.text('Lanjut'));
   await tester.pumpAndSettle();
 }
@@ -72,29 +73,29 @@ void main() {
   testWidgets('enam layar bisa dibuka', (tester) async {
     await tester.pumpWidget(const LaporFasApp());
     await tester.pumpAndSettle();
-    expect(find.text('Pindai QR / Detail Ruang'), findsOneWidget);
+    expect(find.text('Laporan terbuka'), findsOneWidget);
 
     await tester.tap(find.text('Lapor baru'));
     await tester.pumpAndSettle();
     expect(find.text('Form Lapor'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byIcon(FLucideIcons.arrowLeft));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.list_alt));
+    await tester.tap(find.text('Daftar'));
     await tester.pumpAndSettle();
     expect(find.text('Daftar Laporan'), findsOneWidget);
     // VL 4C: tidak ada di tab Ruang (aktif VL 4A), jadi finder tidak ganda.
     await tester.tap(find.text('Lampu depan mati'));
     await tester.pumpAndSettle();
     expect(find.text('Detail Laporan'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byIcon(FLucideIcons.arrowLeft));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.dashboard));
+    await tester.tap(find.text('Sarpras'));
     await tester.pumpAndSettle();
     expect(find.text('Dasbor Sarpras'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.public));
+    await tester.tap(find.text('Publik'));
     await tester.pumpAndSettle();
     expect(find.text('Status Publik'), findsOneWidget);
   });
@@ -106,7 +107,7 @@ void main() {
 
     await tester.pumpWidget(const LaporFasApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.list_alt));
+    await tester.tap(find.text('Daftar'));
     await tester.pumpAndSettle();
     expect(find.text('Tombol power tidak merespons sejak kuliah pertama.'), findsOneWidget);
 
@@ -123,7 +124,7 @@ void main() {
 
     await tester.pumpWidget(const LaporFasApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.list_alt));
+    await tester.tap(find.text('Daftar'));
     await tester.pumpAndSettle();
     expect(find.text('Daftar Laporan'), findsOneWidget);
     expect(find.text('Tombol power tidak merespons sejak kuliah pertama.'), findsNothing);

@@ -1,13 +1,18 @@
-import 'package:flutter/material.dart';
+import 'dart:typed_data';
+
+import 'package:forui/forui.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../models.dart';
 import '../sesi.dart';
+import '../widgets/pelat_ruang.dart';
 
 class FormLaporScreen extends StatefulWidget {
   const FormLaporScreen({super.key, required this.ruang});
 
-  final String ruang;
+  final Ruang ruang;
 
   @override
   State<FormLaporScreen> createState() => _FormLaporScreenState();
@@ -20,6 +25,7 @@ class _FormLaporScreenState extends State<FormLaporScreen> {
   final _judul = TextEditingController();
   final _deskripsi = TextEditingController();
   XFile? _foto;
+  Uint8List? _bytes;
   int? _ukuran;
   String? _galatFoto;
   bool _mengirim = false;
@@ -41,12 +47,14 @@ class _FormLaporScreenState extends State<FormLaporScreen> {
     );
     if (f == null) return;
     final ukuran = await f.length();
+    final bytes = ukuran > _fotoMaks ? null : await f.readAsBytes();
     if (!mounted) return;
     setState(() {
-      if (ukuran > _fotoMaks) {
+      if (bytes == null) {
         _galatFoto = 'Ukuran foto maksimal 5 MB';
       } else {
         _foto = f;
+        _bytes = bytes;
         _ukuran = ukuran;
         _galatFoto = null;
       }
@@ -60,10 +68,9 @@ class _FormLaporScreenState extends State<FormLaporScreen> {
     final nim = await mintaNim(context);
     if (nim == null || !mounted) return;
     setState(() => _mengirim = true);
-    final messenger = ScaffoldMessenger.of(context);
     try {
       final lap = await buatLaporan(
-        ruang: widget.ruang,
+        ruang: widget.ruang.kode,
         judul: _judul.text.trim(),
         deskripsi: _deskripsi.text.trim(),
         nim: nim,
@@ -71,16 +78,17 @@ class _FormLaporScreenState extends State<FormLaporScreen> {
       try {
         final foto = _foto!;
         final tipe = foto.mimeType ?? (foto.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
-        await unggahFoto(lap.id, await foto.readAsBytes(), tipe);
+        await unggahFoto(lap.id, _bytes!, tipe);
       } catch (_) {
         // Laporan tanpa foto tidak boleh tertinggal.
         await hapusLaporan(lap.id);
         rethrow;
       }
-      messenger.showSnackBar(const SnackBar(content: Text('Laporan tersimpan.')));
-      if (mounted) Navigator.pop(context, true);
+      if (!mounted) return;
+      showFToast(context: context, title: const Text('Laporan tersimpan.'));
+      Navigator.pop(context, true);
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(pesanGalat(e))));
+      if (mounted) showFToast(context: context, title: Text(pesanGalat(e)));
     } finally {
       if (mounted) setState(() => _mengirim = false);
     }
@@ -88,53 +96,70 @@ class _FormLaporScreenState extends State<FormLaporScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Form Lapor')),
-      body: Form(
+    const jarak = SizedBox(height: 16);
+    return FScaffold(
+      header: FHeader.nested(
+        title: const Text('Form Lapor'),
+        prefixes: [FHeaderAction.back(semanticsLabel: 'Kembali', onPress: () => Navigator.pop(context))],
+      ),
+      child: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
           children: [
-            TextFormField(
-              initialValue: widget.ruang,
-              readOnly: true,
-              decoration: const InputDecoration(labelText: 'Ruang'),
-            ),
-            TextFormField(
-              controller: _judul,
+            PelatRuang(widget.ruang, kecil: true),
+            jarak,
+            FTextFormField(
+              label: const Text('Judul'),
+              control: FTextFieldControl.managed(controller: _judul),
               maxLength: 120,
-              decoration: const InputDecoration(labelText: 'Judul'),
               validator: (v) => (v == null || v.trim().isEmpty) ? 'Judul wajib diisi' : null,
             ),
-            TextFormField(
-              controller: _deskripsi,
-              decoration: const InputDecoration(labelText: 'Deskripsi'),
+            jarak,
+            FTextFormField(
+              label: const Text('Deskripsi'),
+              control: FTextFieldControl.managed(controller: _deskripsi),
+              minLines: 4,
               maxLines: 4,
               validator: (v) => (v == null || v.trim().isEmpty) ? 'Deskripsi wajib diisi' : null,
             ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
+            jarak,
+            Row(
               children: [
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.photo_camera),
-                  label: const Text('Kamera'),
-                  onPressed: _mengirim ? null : () => _pilihFoto(ImageSource.camera),
+                Expanded(
+                  child: FButton(
+                    variant: FButtonVariant.outline,
+                    prefix: const Icon(FLucideIcons.camera),
+                    onPress: _mengirim ? null : () => _pilihFoto(ImageSource.camera),
+                    child: const Text('Kamera'),
+                  ),
                 ),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.photo_library),
-                  label: const Text('Galeri'),
-                  onPressed: _mengirim ? null : () => _pilihFoto(ImageSource.gallery),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FButton(
+                    variant: FButtonVariant.outline,
+                    prefix: const Icon(FLucideIcons.image),
+                    onPress: _mengirim ? null : () => _pilihFoto(ImageSource.gallery),
+                    child: const Text('Galeri'),
+                  ),
                 ),
               ],
             ),
-            if (_foto != null)
+            if (_bytes != null) ...[
+              jarak,
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.memory(_bytes!, height: 160, width: double.infinity, fit: BoxFit.cover),
+              ),
+              const SizedBox(height: 8),
               Text('Foto: ${_foto!.name} (${(_ukuran! / 1048576).toStringAsFixed(1)} MB)'),
-            if (_galatFoto != null)
-              Text(_galatFoto!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _mengirim ? null : _simpan,
+            ],
+            if (_galatFoto != null) ...[
+              jarak,
+              Text(_galatFoto!, style: TextStyle(color: context.theme.colors.error)),
+            ],
+            jarak,
+            FButton(
+              onPress: _mengirim ? null : _simpan,
               child: Text(_mengirim ? 'Menyimpan…' : 'Simpan'),
             ),
           ],

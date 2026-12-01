@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Motif identitas LaporFas: satu-satunya tempat warna dipakai.
+import '../tema.dart';
+
+/// Motif identitas LaporFas: warna tingkat urgensi/kelayakan (tabel DESIGN.md).
 /// Teks selalu ikut tampil, jadi informasinya tidak bergantung pada warna saja.
 class LabelTingkat extends StatelessWidget {
   const LabelTingkat(this.teks, {super.key, required this.tingkat});
@@ -12,17 +14,17 @@ class LabelTingkat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final g = gelap(context);
     final (latar, isi) = switch (tingkat) {
-      2 => (cs.errorContainer, cs.onErrorContainer),
-      1 => (cs.tertiaryContainer, cs.onTertiaryContainer),
-      _ => (cs.surfaceContainerHighest, cs.onSurfaceVariant),
+      2 => g ? (const Color(0xFF93000A), const Color(0xFFFFDAD6)) : (const Color(0xFFFFDAD6), const Color(0xFF93000A)),
+      1 => (const Color(0xFFFFC107), const Color(0xFF6D5100)),
+      _ => g ? (const Color(0xFF343535), const Color(0xFFC7C6C7)) : (const Color(0xFFE3E2E2), const Color(0xFF464747)),
     };
     return DecoratedBox(
-      decoration: BoxDecoration(color: latar, borderRadius: BorderRadius.circular(4)),
+      decoration: BoxDecoration(color: latar, borderRadius: BorderRadius.circular(6)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-        child: Text(teks, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: isi)),
+        child: Text(teks, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: isi)),
       ),
     );
   }

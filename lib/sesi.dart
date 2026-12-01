@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 
 // Kamera, foto, dan dukungan hanya di Android (lihat docs/matriks-fitur-platform.md).
 bool get hpAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -13,29 +14,52 @@ Future<String?> mintaNim(BuildContext context) async {
   if (nimSaya != null) return nimSaya;
   final formKey = GlobalKey<FormState>();
   var isi = '';
-  final nim = await showDialog<String>(
+  final nim = await showFDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('NIM kamu'),
-      content: Form(
-        key: formKey,
-        child: TextFormField(
-          onChanged: (v) => isi = v.trim(),
-          decoration: const InputDecoration(labelText: 'NIM'),
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          validator: (v) => RegExp(r'^\d{9}$').hasMatch(v?.trim() ?? '') ? null : 'NIM harus 9 angka',
+    builder: (context, style, animation) => FDialog(
+      style: style,
+      animation: animation,
+      builder: (context, style) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('NIM kamu', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 16),
+              FTextFormField(
+                label: const Text('NIM'),
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                control: FTextFieldControl.managed(onChange: (v) => isi = v.text.trim()),
+                validator: (v) => RegExp(r'^\d{9}$').hasMatch(v?.trim() ?? '') ? null : 'NIM harus 9 angka',
+              ),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  FButton(
+                    variant: FButtonVariant.ghost,
+                    mainAxisSize: MainAxisSize.min,
+                    onPress: () => Navigator.pop(context),
+                    child: const Text('Batal'),
+                  ),
+                  const SizedBox(width: 8),
+                  FButton(
+                    mainAxisSize: MainAxisSize.min,
+                    onPress: () {
+                      if (formKey.currentState!.validate()) Navigator.pop(context, isi);
+                    },
+                    child: const Text('Lanjut'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Batal')),
-        FilledButton(
-          onPressed: () {
-            if (formKey.currentState!.validate()) Navigator.pop(context, isi);
-          },
-          child: const Text('Lanjut'),
-        ),
-      ],
     ),
   );
   return nimSaya = nim ?? nimSaya;

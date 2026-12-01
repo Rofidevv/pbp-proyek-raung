@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../models.dart';
-import '../widgets/label_tingkat.dart';
+import '../widgets/baris_laporan.dart';
 import '../widgets/pesan_galat.dart';
 import 'detail_laporan_screen.dart';
 
@@ -37,22 +38,24 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
   Widget _daftar(List<Laporan> semua, Laporan terpilih, {required bool berdampingan}) {
     return ListView(
       children: [
-        for (final l in semua)
-          ListTile(
-            title: Text(l.judul),
-            subtitle: Text('${l.ruang} · ${l.status.label}'),
-            trailing: LabelTingkat(l.urgensi.label, tingkat: l.urgensi.index),
-            selected: berdampingan && l.id == terpilih.id,
-            onTap: berdampingan
-                ? () => setState(() => _terpilihId = l.id)
-                : () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => DetailLaporanScreen(laporan: l)),
-                    );
-                    if (mounted) _muat();
-                  },
-          ),
+        FTileGroup(
+          children: [
+            for (final l in semua)
+              barisLaporan(
+                l,
+                terpilih: berdampingan && l.id == terpilih.id,
+                onPress: berdampingan
+                    ? () => setState(() => _terpilihId = l.id)
+                    : () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => DetailLaporanScreen(laporan: l)),
+                        );
+                        if (mounted) _muat();
+                      },
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -60,7 +63,7 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
   Widget _isi() {
     final semua = _semua;
     if (_galat != null) return PesanGalat(_galat!, onCobaLagi: _muat);
-    if (semua == null) return const Center(child: CircularProgressIndicator());
+    if (semua == null) return const Center(child: FCircularProgress());
     if (semua.isEmpty) return const Center(child: Text('Belum ada laporan.'));
     final terpilih = semua.firstWhere((l) => l.id == _terpilihId, orElse: () => semua.first);
     return LayoutBuilder(
@@ -70,7 +73,7 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
           return Row(
             children: [
               SizedBox(width: 360, child: _daftar(semua, terpilih, berdampingan: true)),
-              const VerticalDivider(width: 1),
+              const FDivider(axis: Axis.vertical),
               Expanded(child: DetailLaporan(key: ValueKey(terpilih.id), laporan: terpilih)),
             ],
           );
@@ -82,12 +85,14 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
+    return FScaffold(
+      header: FHeader(
         title: const Text('Daftar Laporan'),
-        actions: [IconButton(icon: const Icon(Icons.refresh), tooltip: 'Muat ulang', onPressed: _muat)],
+        suffixes: [
+          FHeaderAction(icon: const Icon(FLucideIcons.refreshCw), semanticsLabel: 'Muat ulang', onPress: _muat),
+        ],
       ),
-      body: _isi(),
+      child: _isi(),
     );
   }
 }

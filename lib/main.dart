@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:forui/forui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'screens/dasbor_sarpras_screen.dart';
 import 'screens/daftar_laporan_screen.dart';
 import 'screens/ruang_screen.dart';
 import 'screens/status_publik_screen.dart';
+import 'tema.dart';
 
 void main() => runApp(const LaporFasApp());
 
@@ -12,30 +14,18 @@ class LaporFasApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final terang = temaLaporFas(Brightness.light), gelap = temaLaporFas(Brightness.dark);
     return MaterialApp(
       title: 'LaporFas',
-      theme: _tema(Brightness.light),
-      darkTheme: _tema(Brightness.dark),
-      home: const Beranda(),
-    );
-  }
-
-  // Netral; warna hanya untuk tingkat urgensi/kelayakan.
-  static ThemeData _tema(Brightness b) {
-    final kuning = ColorScheme.fromSeed(
-      seedColor: Colors.amber,
-      brightness: b,
-      dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
-    );
-    return ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: Colors.blueGrey,
-        brightness: b,
-        dynamicSchemeVariant: DynamicSchemeVariant.neutral,
-      ).copyWith(
-        tertiaryContainer: kuning.primaryContainer,
-        onTertiaryContainer: kuning.onPrimaryContainer,
+      theme: terang.toApproximateMaterialTheme(),
+      darkTheme: gelap.toApproximateMaterialTheme(),
+      localizationsDelegates: FLocalizations.localizationsDelegates,
+      supportedLocales: FLocalizations.supportedLocales,
+      builder: (context, child) => FTheme(
+        data: Theme.brightnessOf(context) == Brightness.light ? terang : gelap,
+        child: FToaster(child: child!),
       ),
+      home: const Beranda(),
     );
   }
 }
@@ -52,10 +42,10 @@ class _BerandaState extends State<Beranda> {
 
   // Detail Laporan dan Form Lapor dibuka lewat Navigator.push; enam tujuan terlalu banyak untuk nav bar.
   static const _tujuan = [
-    (label: 'Ruang', ikon: Icons.qr_code_scanner),
-    (label: 'Daftar', ikon: Icons.list_alt),
-    (label: 'Sarpras', ikon: Icons.dashboard),
-    (label: 'Publik', ikon: Icons.public),
+    (label: 'Ruang', ikon: FLucideIcons.doorOpen),
+    (label: 'Daftar', ikon: FLucideIcons.list),
+    (label: 'Sarpras', ikon: FLucideIcons.clipboardList),
+    (label: 'Publik', ikon: FLucideIcons.globe),
   ];
 
   void _pilih(int i) => setState(() => _tab = i);
@@ -64,7 +54,6 @@ class _BerandaState extends State<Beranda> {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final lebar = constraints.maxWidth >= 600;
         // IndexedStack menjaga state tiap tab (ruang terpilih, laporan terpilih) saat pindah tab.
         final stack = IndexedStack(
           index: _tab,
@@ -75,34 +64,40 @@ class _BerandaState extends State<Beranda> {
             StatusPublikScreen(),
           ],
         );
-        if (lebar) {
-          return Scaffold(
-            body: Row(
-              children: [
-                NavigationRail(
-                  selectedIndex: _tab,
-                  onDestinationSelected: _pilih,
-                  labelType: NavigationRailLabelType.all,
-                  destinations: [
-                    for (final t in _tujuan)
-                      NavigationRailDestination(icon: Icon(t.ikon), label: Text(t.label)),
-                  ],
+        if (constraints.maxWidth >= 600) {
+          return FScaffold(
+            childPad: false,
+            sidebar: FSidebar(
+              header: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text(
+                  'LaporFas',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: context.theme.colors.primary),
                 ),
-                const VerticalDivider(width: 1),
-                Expanded(child: stack),
+              ),
+              children: [
+                for (final (i, t) in _tujuan.indexed)
+                  FSidebarItem(
+                    icon: Icon(t.ikon),
+                    label: Text(t.label),
+                    selected: i == _tab,
+                    onPress: () => _pilih(i),
+                  ),
               ],
             ),
+            child: stack,
           );
         }
-        return Scaffold(
-          body: stack,
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: _pilih,
-            destinations: [
-              for (final t in _tujuan) NavigationDestination(icon: Icon(t.ikon), label: t.label),
+        return FScaffold(
+          childPad: false,
+          footer: FBottomNavigationBar(
+            index: _tab,
+            onChange: _pilih,
+            children: [
+              for (final t in _tujuan) FBottomNavigationBarItem(icon: Icon(t.ikon), label: Text(t.label)),
             ],
           ),
+          child: stack,
         );
       },
     );
