@@ -75,7 +75,7 @@ Papan Scrum: <https://github.com/users/Rofidevv/projects/2>
 
 Lima kolom: Product backlog, Sprint ini, Sedang dikerjakan, Dicek, Selesai. 
 
-Product backlog berisi 13 user story (R-01 sampai R-13) dan kartu Sprint 1 (S1-01 sampai S1-06). Field **Sprint** di papan (Sprint 1, Sprint 2) mencatat sprint tempat kartu dikerjakan; kolom Sprint ini dipakai ulang setiap sprint.
+Product backlog berisi 13 user story (R-01 sampai R-13), kartu Sprint 1 (S1-01 sampai S1-06), dan kartu teknis Sprint 3 (S3-01). Field **Sprint** di papan (Sprint 1, Sprint 2, Sprint 3) mencatat sprint tempat kartu dikerjakan; kolom Sprint ini dipakai ulang setiap sprint.
 
 ## 8. Sprint
 
@@ -108,6 +108,24 @@ Product backlog berisi 13 user story (R-01 sampai R-13) dan kartu Sprint 1 (S1-0
 | #2 | R-02 Buat laporan baru dengan foto | Form menolak judul kosong atau foto belum dipilih; laporan muncul di daftar ruang paling lambat 5 detik setelah "Simpan"; foto lebih dari 5 MB ditolak dengan "Ukuran foto maksimal 5 MB" tanpa menghapus isi form. |
 | #3 | R-03 Dukungan "saya juga mengalami" sekali per NIM | Dukungan bertambah tepat 1 dan tombol menjadi "Sudah didukung"; NIM yang sama ditolak 409 dengan pesan "Kamu sudah mendukung laporan ini"; angka di Android dan web publik sama paling lambat 10 detik. |
 | #7 | R-07 Daftar dan detail adaptif di HP dan desktop | Pada lebar >= 840 px daftar dan detail berdampingan tanpa scroll horizontal; pada lebar < 600 px hanya satu panel dan detail terbuka sebagai halaman penuh dengan tombol kembali; breakpoint memakai `LayoutBuilder`, tanpa `Platform.isAndroid`/`Platform.isIOS`. |
+
+Setiap kartu mengikuti Definition of Done (bagian 10). Kartu yang belum memenuhinya di akhir sprint kembali ke Product backlog.
+
+### Sprint 3
+
+**Tanggal:** 1 Desember 2026 (satu hari).
+
+**Sprint goal:** Satu laporan bisa dijalani sampai tuntas dengan data backend. Sarpras menetapkan urgensi final dan menulis tindak lanjut dari antrean di desktop. Mahasiswa melihat foto dan riwayat tindak lanjut, mengubah atau menghapus laporannya selama Menunggu, lalu menutupnya setelah Selesai. Semua ini berjalan di atas skema database yang sudah dirapikan dan dibekukan.
+
+**Sprint backlog** (kartu fitur dan kartu teknis):
+
+| Kartu | Pekerjaan | Selesai bila |
+| --- | --- | --- |
+| #4 | R-04 Ubah atau hapus laporan sendiri saat Menunggu | Tombol "Ubah" dan "Hapus" hanya tampil untuk laporan milik NIM sendiri yang berstatus Menunggu; laporan Diproses tidak menampilkannya; hapus meminta konfirmasi, lalu laporan hilang dari daftar dan `GET /laporan/{id}` mengembalikan 404. |
+| #9 | R-09 Detail laporan: foto dan riwayat tindak lanjut | Detail menampilkan foto, deskripsi, status, urgensi, jumlah dukungan, dan tindak lanjut terurut tanggal; laporan tanpa tindak lanjut menampilkan "Belum ada tindak lanjut"; foto bisa dibuka penuh dan tombol kembali mengembalikan posisi daftar. |
+| #10 | R-10 Antrean prioritas sarpras dan tindak lanjut | Antrean terurut Mendesak, Sedang, Rendah, lalu yang paling lama menunggu; urgensi final tersimpan dan laporan langsung pindah posisi tanpa reload; tindak lanjut dengan catatan kosong ditolak dengan "Catatan tindak lanjut wajib diisi". |
+| #11 | R-11 Kabar status dan tutup laporan sendiri | Laporan yang menjadi Selesai muncul di "Kabar" dengan status dan tanggal perubahan; "Tutup laporan" hanya aktif untuk laporan milik NIM sendiri yang Selesai; setelah ditutup status menjadi Ditutup, laporan hilang dari daftar terbuka, dan tombol tidak bisa ditekan lagi. |
+| #20 | S3-01 Rapikan dan bekukan skema database | Kolom `foto_url` dihapus (API menghitungnya dari foto, sehingga `PUT` tidak lagi mengosongkannya); CHECK pada `status`, `urgensi`, `status_kelayakan`; index dan `ON DELETE CASCADE` pada kedua FK; `status_kelayakan` `ada_laporan_terbuka` dihitung dari laporan yang belum Ditutup; Neon diisi ulang lewat seed; `pytest` dan `flutter test` lulus; skema tidak berubah lagi tanpa kartu baru. |
 
 Setiap kartu mengikuti Definition of Done (bagian 10). Kartu yang belum memenuhinya di akhir sprint kembali ke Product backlog.
 
