@@ -1,8 +1,8 @@
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'screens/dasbor_sarpras_screen.dart';
 import 'screens/daftar_laporan_screen.dart';
+import 'screens/dasbor_sarpras_screen.dart';
 import 'screens/ruang_screen.dart';
 import 'screens/status_publik_screen.dart';
 import 'tema.dart';
@@ -72,7 +72,11 @@ class _BerandaState extends State<Beranda> {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                 child: Text(
                   'LaporFas',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: context.theme.colors.primary),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: context.theme.colors.primary,
+                  ),
                 ),
               ),
               children: [
@@ -94,7 +98,8 @@ class _BerandaState extends State<Beranda> {
             index: _tab,
             onChange: _pilih,
             children: [
-              for (final t in _tujuan) FBottomNavigationBarItem(icon: Icon(t.ikon), label: Text(t.label)),
+              for (final t in _tujuan)
+                FBottomNavigationBarItem(icon: Icon(t.ikon), label: Text(t.label)),
             ],
           ),
           child: stack,
@@ -103,3 +108,5 @@ class _BerandaState extends State<Beranda> {
     );
   }
 }
+
+// Test PR
