@@ -28,6 +28,7 @@ Map<String, dynamic> _lap(int id, String ruang, String judul, String deskripsi, 
       'nim_pelapor': '243401009',
       'dukungan': dukungan,
       'dibuat_pada': '2026-11-20T09:15:00',
+      'diubah_pada': '2026-11-22T10:00:00',
     };
 
 final _laporan = [
@@ -35,6 +36,8 @@ final _laporan = [
   _lap(15, 'VL 4C', 'Lampu depan mati', 'Dua lampu dekat papan tulis mati.', 'Menunggu', 'Mendesak', 5),
   _lap(11, 'VL 4A', 'Stop kontak longgar', 'Colokan di meja dosen mudah lepas.', 'Ditutup', 'Rendah', 2),
   _lap(14, 'VL 4C', 'Kursi patah 4 buah', 'Empat kursi barisan belakang patah kakinya.', 'Diproses', 'Rendah', 1),
+  _lap(16, 'VL 4A', 'Kipas angin berisik', 'Kipas angin di tengah ruang berbunyi keras.', 'Selesai', 'Sedang', 2),
+  {..._lap(17, 'VL 4C', 'Gorden sobek', 'Gorden jendela kedua sobek di bagian bawah.', 'Selesai', 'Rendah', 1), 'nim_pelapor': '249900004'},
 ];
 
 final _png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
@@ -357,5 +360,138 @@ void main() {
     expect(find.text('Detail Laporan'), findsNothing);
     expect(find.text('Lampu depan mati'), findsNothing);
     expect(find.text('Laporan dihapus.'), findsOneWidget);
+  });
+
+  testWidgets('Kabar menampilkan laporan Selesai milik NIM sendiri dengan tanggal perubahan', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var lap15 = Map<String, dynamic>.of(_laporan.firstWhere((l) => l['id'] == 15));
+    klien = MockClient((req) async => req.method == 'GET' && req.url.path == '/laporan'
+        ? _balas([for (final l in _laporan) l['id'] == 15 ? lap15 : l])
+        : _server(req));
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Isi NIM'), findsOneWidget);
+    expect(find.text('Kipas angin berisik'), findsOneWidget);
+
+    await tester.tap(find.text('Isi NIM'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).last, '243401009');
+    await tester.tap(find.text('Lanjut'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kipas angin berisik'), findsNWidgets(2));
+    expect(find.text('Diperbarui 22/11/2026'), findsOneWidget);
+    expect(find.text('Gorden sobek'), findsOneWidget);
+    expect(find.text('Lampu depan mati'), findsOneWidget);
+
+    lap15 = {...lap15, 'status': 'Selesai', 'diubah_pada': '2026-11-25T08:00:00'};
+    await tester.tap(find.byIcon(FLucideIcons.refreshCw));
+    await tester.pumpAndSettle();
+    expect(find.text('Lampu depan mati'), findsNWidgets(2));
+    expect(find.text('Diperbarui 25/11/2026'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Lampu depan mati').first).dy < tester.getTopLeft(find.text('Kipas angin berisik').first).dy,
+      isTrue,
+    );
+  });
+
+  testWidgets('Tutup laporan hanya untuk laporan Selesai milik NIM sendiri', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    nimSaya = '243401009';
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Gorden sobek'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tutup laporan'), findsNothing);
+    await tester.tap(find.byIcon(FLucideIcons.arrowLeft));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Kursi patah 4 buah'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tutup laporan'), findsNothing);
+    await tester.tap(find.byIcon(FLucideIcons.arrowLeft));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Kipas angin berisik').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Tutup laporan'), findsOneWidget);
+    expect(tester.widget<FButton>(find.ancestor(of: find.text('Tutup laporan'), matching: find.byType(FButton))).onPress, isNotNull);
+  });
+
+  testWidgets('Tutup meminta konfirmasi, lalu laporan hilang dari Kabar dan Ruang', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    nimSaya = '243401009';
+    final data = [for (final l in _laporan) Map<String, dynamic>.of(l)];
+    final kipas = data.firstWhere((l) => l['id'] == 16);
+    const ditutup = {
+      'id': 9,
+      'laporan_id': 16,
+      'catatan_sarpras': 'Ditutup oleh pelapor sesudah memeriksa hasil perbaikan',
+      'ditutup_oleh_pelapor': true,
+      'dibuat_pada': '2026-11-23T09:00:00',
+    };
+    String? nimTutup;
+    klien = MockClient((req) async {
+      final p = req.url.pathSegments;
+      if (req.method == 'POST' && req.url.path == '/laporan/16/tutup') {
+        nimTutup = jsonDecode(req.body)['nim'];
+        kipas['status'] = 'Ditutup';
+        return _balas({...kipas, 'tindak_lanjut': [ditutup]});
+      }
+      if (req.method == 'GET' && req.url.path == '/laporan/16') {
+        return _balas({...kipas, 'tindak_lanjut': kipas['status'] == 'Ditutup' ? [ditutup] : []});
+      }
+      if (req.method == 'GET' && req.url.path == '/laporan') return _balas(data);
+      if (req.method == 'GET' && p.length == 3 && p[0] == 'ruang' && p[2] == 'laporan') {
+        return _balas([for (final l in data) if (l['ruang'] == p[1]) l]);
+      }
+      return _server(req);
+    });
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Kipas angin berisik'), findsOneWidget);
+
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kipas angin berisik').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tutup laporan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tutup laporan ini?'), findsOneWidget);
+
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tutup laporan ini?'), findsNothing);
+    expect(nimTutup, isNull);
+
+    await tester.tap(find.text('Tutup laporan'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tutup'));
+    await tester.pumpAndSettle();
+    expect(nimTutup, '243401009');
+    expect(find.text('Sudah ditutup'), findsOneWidget);
+    expect(tester.widget<FButton>(find.ancestor(of: find.text('Sudah ditutup'), matching: find.byType(FButton))).onPress, isNull);
+    expect(find.text('Laporan ditutup.'), findsOneWidget);
+    expect(find.text('Ditutup oleh pelapor sesudah memeriksa hasil perbaikan'), findsOneWidget);
+
+    await tester.tap(find.byIcon(FLucideIcons.arrowLeft));
+    await tester.pumpAndSettle();
+    expect(find.text('Kipas angin berisik'), findsOneWidget);
+    expect(find.text('Belum ada laporanmu yang selesai diperbaiki.'), findsOneWidget);
+
+    await tester.tap(find.text('Ruang'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kipas angin berisik'), findsNothing);
+    expect(find.text('LCD proyektor tidak bisa dimatikan'), findsOneWidget);
   });
 }

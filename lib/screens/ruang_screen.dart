@@ -30,6 +30,17 @@ class _RuangScreenState extends State<RuangScreen> {
   void initState() {
     super.initState();
     _muatRuang();
+    laporanBerubah.addListener(_segarkan);
+  }
+
+  @override
+  void dispose() {
+    laporanBerubah.removeListener(_segarkan);
+    super.dispose();
+  }
+
+  void _segarkan() {
+    if (_kode != null) _buka(_kode!);
   }
 
   Future<void> _muatRuang() async {

@@ -11,6 +11,7 @@ final laporanContoh = <Laporan>[
     nimPelapor: '243401009',
     dukungan: 7,
     dibuatPada: DateTime(2026, 10, 24, 9, 15),
+    diubahPada: DateTime(2026, 10, 24, 9, 15),
   ),
   Laporan(
     id: 13,
@@ -22,6 +23,7 @@ final laporanContoh = <Laporan>[
     nimPelapor: '243401009',
     dukungan: 3,
     dibuatPada: DateTime(2026, 10, 22, 10, 0),
+    diubahPada: DateTime(2026, 10, 22, 10, 0),
   ),
   Laporan(
     id: 14,
@@ -33,6 +35,7 @@ final laporanContoh = <Laporan>[
     nimPelapor: '243401009',
     dukungan: 1,
     dibuatPada: DateTime(2026, 10, 20, 8, 30),
+    diubahPada: DateTime(2026, 10, 20, 8, 30),
   ),
   Laporan(
     id: 15,
@@ -44,6 +47,7 @@ final laporanContoh = <Laporan>[
     nimPelapor: '243401009',
     dukungan: 5,
     dibuatPada: DateTime(2026, 10, 23, 13, 45),
+    diubahPada: DateTime(2026, 10, 23, 13, 45),
   ),
   Laporan(
     id: 11,
@@ -55,5 +59,6 @@ final laporanContoh = <Laporan>[
     nimPelapor: '243401009',
     dukungan: 2,
     dibuatPada: DateTime(2026, 10, 10, 11, 0),
+    diubahPada: DateTime(2026, 10, 10, 11, 0),
   ),
 ];

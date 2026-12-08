@@ -62,6 +62,7 @@ class Laporan {
     required this.nimPelapor,
     required this.dukungan,
     required this.dibuatPada,
+    required this.diubahPada,
   });
 
   factory Laporan.fromJson(Map<String, dynamic> j) => Laporan(
@@ -75,6 +76,7 @@ class Laporan {
         nimPelapor: j['nim_pelapor'],
         dukungan: j['dukungan'],
         dibuatPada: DateTime.parse(j['dibuat_pada']),
+        diubahPada: DateTime.parse(j['diubah_pada']),
       );
 
   final int id;
@@ -87,6 +89,7 @@ class Laporan {
   final String nimPelapor;
   final int dukungan;
   final DateTime dibuatPada;
+  final DateTime diubahPada;
 }
 
 class TindakLanjut {

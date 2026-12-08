@@ -51,10 +51,17 @@ Future<List<Laporan>> ambilLaporanRuang(String kode) async => [
     ];
 
 // Server mengirim tindak lanjut terbaru dulu; klien tidak mengurutkan ulang.
-Future<(Laporan, List<TindakLanjut>)> ambilDetailLaporan(int id) async {
-  final j = _json(await klien.get(_uri('/laporan/$id')));
-  return (Laporan.fromJson(j), [for (final t in j['tindak_lanjut']) TindakLanjut.fromJson(t)]);
-}
+(Laporan, List<TindakLanjut>) _detail(dynamic j) =>
+    (Laporan.fromJson(j), [for (final t in j['tindak_lanjut']) TindakLanjut.fromJson(t)]);
+
+Future<(Laporan, List<TindakLanjut>)> ambilDetailLaporan(int id) async =>
+    _detail(_json(await klien.get(_uri('/laporan/$id'))));
+
+Future<(Laporan, List<TindakLanjut>)> tutupLaporan(int id, String nim) async => _detail(_json(await klien.post(
+      _uri('/laporan/$id/tutup'),
+      headers: _jsonHeader,
+      body: jsonEncode({'nim': nim}),
+    )));
 
 Future<Uint8List> ambilFoto(String url) async {
   final r = await klien.get(_uri(url));

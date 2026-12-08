@@ -8,6 +8,8 @@ FTile barisLaporan(
   Laporan l, {
   bool tampilRuang = true,
   bool terpilih = false,
+  // Kabar mengganti jumlah dukungan dengan tanggal perubahan.
+  String? keterangan,
   required VoidCallback onPress,
 }) =>
     FTile(
@@ -25,7 +27,7 @@ FTile barisLaporan(
         children: [
           if (tampilRuang) FBadge(variant: FBadgeVariant.secondary, child: Text(l.ruang)),
           Text(l.status.label),
-          Text('${l.dukungan} mengalami'),
+          Text(keterangan ?? '${l.dukungan} mengalami'),
         ],
       ),
       suffix: LabelTingkat(l.urgensi.label, tingkat: l.urgensi.index),
