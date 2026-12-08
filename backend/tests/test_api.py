@@ -99,6 +99,14 @@ def test_filter_cari_dan_urut(klien):
     assert klien.get("/laporan?urut=acak").status_code == 422
 
 
+def test_urut_prioritas_lalu_paling_lama_menunggu(klien):
+    lama = buat(klien, judul="Kipas mati", urgensi="Mendesak")
+    baru = buat(klien, judul="Lampu kedip", urgensi="Mendesak")
+    rendah = buat(klien, judul="Gorden kusut", urgensi="Rendah")
+    klien.post(f"/laporan/{baru['id']}/dukungan", json={"nim": "249900001"})
+    assert [l["id"] for l in klien.get("/laporan?urut=prioritas").json()] == [lama["id"], baru["id"], rendah["id"]]
+
+
 def test_dukungan_sekali_per_nim(klien):
     lap = buat(klien)
     url = f"/laporan/{lap['id']}/dukungan"

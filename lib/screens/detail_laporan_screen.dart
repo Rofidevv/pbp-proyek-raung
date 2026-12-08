@@ -7,16 +7,20 @@ import '../models.dart';
 import '../sesi.dart';
 import '../widgets/label_tingkat.dart';
 import '../widgets/pesan_galat.dart';
+import '../widgets/pilihan.dart';
 import 'form_lapor_screen.dart';
 
 /// Isi detail tanpa Scaffold; dipakai di panel kanan Daftar dan di halaman push.
 class DetailLaporan extends StatefulWidget {
-  const DetailLaporan({super.key, required this.laporan, this.onDihapus});
+  const DetailLaporan({super.key, required this.laporan, this.onDihapus, this.onDiubahSarpras});
 
   final Laporan laporan;
 
   /// Halaman push menutup diri; panel Daftar tidak mengisinya karena Daftar mendengar laporanBerubah.
   final VoidCallback? onDihapus;
+
+  /// Diisi Dasbor Sarpras di desktop: menampilkan urgensi final, status, dan form tindak lanjut, lalu menerima laporan hasil PATCH.
+  final ValueChanged<Laporan>? onDiubahSarpras;
 
   @override
   State<DetailLaporan> createState() => _DetailLaporanState();
@@ -25,6 +29,8 @@ class DetailLaporan extends StatefulWidget {
 class _DetailLaporanState extends State<DetailLaporan> {
   late Laporan _laporan = widget.laporan;
   bool _mengirim = false;
+  final _formTindakLanjut = GlobalKey<FormState>();
+  final _catatan = TextEditingController();
 
   bool get _sudah => didukungSaya.contains(_laporan.id) || _laporan.nimPelapor == nimSaya;
 
@@ -38,6 +44,12 @@ class _DetailLaporanState extends State<DetailLaporan> {
     super.initState();
     _muatRiwayat();
     _muatFoto();
+  }
+
+  @override
+  void dispose() {
+    _catatan.dispose();
+    super.dispose();
   }
 
   Future<void> _muatRiwayat() async {
@@ -154,6 +166,55 @@ class _DetailLaporanState extends State<DetailLaporan> {
     }
   }
 
+  Future<void> _ubahSarpras(StatusLaporan status, Urgensi urgensi) async {
+    final lama = _laporan;
+    if (status == lama.status && urgensi == lama.urgensi) return;
+    if (status == StatusLaporan.selesai) {
+      final yakin = await _yakin(
+        context,
+        judul: 'Tandai selesai?',
+        isi: 'Laporan keluar dari antrean dan muncul di Kabar pelapor untuk diperiksa.',
+        aksi: 'Selesai',
+        destruktif: false,
+      );
+      if (!yakin || !mounted) return;
+    }
+    setState(() => _mengirim = true);
+    try {
+      final baru = await ubahStatus(lama.id, status, urgensi);
+      widget.onDiubahSarpras!(baru);
+      laporanBerubah.value++;
+      if (!mounted) return;
+      setState(() => _laporan = baru);
+      showFToast(
+        context: context,
+        title: Text(status != lama.status
+            ? 'Status diubah menjadi ${status.label}.'
+            : 'Urgensi final diubah menjadi ${urgensi.label}.'),
+      );
+    } catch (e) {
+      if (mounted) showFToast(context: context, title: Text(pesanGalat(e)));
+    } finally {
+      if (mounted) setState(() => _mengirim = false);
+    }
+  }
+
+  Future<void> _simpanTindakLanjut() async {
+    if (!_formTindakLanjut.currentState!.validate()) return;
+    setState(() => _mengirim = true);
+    try {
+      final tl = await tambahTindakLanjut(_laporan.id, _catatan.text.trim());
+      if (!mounted) return;
+      _catatan.clear();
+      setState(() => _riwayat = [tl, ...?_riwayat]);
+      showFToast(context: context, title: const Text('Tindak lanjut tersimpan.'));
+    } catch (e) {
+      if (mounted) showFToast(context: context, title: Text(pesanGalat(e)));
+    } finally {
+      if (mounted) setState(() => _mengirim = false);
+    }
+  }
+
   Widget _fotoLaporan() {
     final c = context.theme.colors;
     Widget kotak(Widget isi) => ClipRRect(
@@ -258,7 +319,7 @@ class _DetailLaporanState extends State<DetailLaporan> {
               ),
             ),
             const SizedBox(width: 8),
-            Text('orang mengalami ini', style: TextStyle(color: redup)),
+            Flexible(child: Text('orang mengalami ini', style: TextStyle(color: redup))),
           ],
         ),
         if (hpAndroid) ...[
@@ -299,6 +360,32 @@ class _DetailLaporanState extends State<DetailLaporan> {
             ),
           ],
         ],
+        if (widget.onDiubahSarpras != null) ...[
+          const SizedBox(height: 16),
+          Text('Urgensi final', style: TextStyle(color: redup)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final u in Urgensi.values.reversed)
+                pilihan(u.label,
+                    terpilih: _laporan.urgensi == u, onPress: _mengirim ? null : () => _ubahSarpras(_laporan.status, u)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text('Status', style: TextStyle(color: redup)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in const [StatusLaporan.menunggu, StatusLaporan.diproses, StatusLaporan.selesai])
+                pilihan(s.label,
+                    terpilih: _laporan.status == s, onPress: _mengirim ? null : () => _ubahSarpras(s, _laporan.urgensi)),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
         _fotoLaporan(),
         const SizedBox(height: 16),
@@ -306,6 +393,21 @@ class _DetailLaporanState extends State<DetailLaporan> {
         const SizedBox(height: 24),
         const Text('Tindak lanjut', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
+        if (widget.onDiubahSarpras != null) ...[
+          Form(
+            key: _formTindakLanjut,
+            child: FTextFormField(
+              label: const Text('Catatan tindak lanjut'),
+              control: FTextFieldControl.managed(controller: _catatan),
+              minLines: 3,
+              maxLines: 3,
+              validator: (v) => (v == null || v.trim().isEmpty) ? 'Catatan tindak lanjut wajib diisi' : null,
+            ),
+          ),
+          const SizedBox(height: 8),
+          FButton(onPress: _mengirim ? null : _simpanTindakLanjut, child: const Text('Simpan catatan')),
+          const SizedBox(height: 16),
+        ],
         ..._riwayatTindakLanjut(),
       ],
     );
@@ -444,9 +546,10 @@ class _JejakStatus extends StatelessWidget {
 }
 
 class DetailLaporanScreen extends StatelessWidget {
-  const DetailLaporanScreen({super.key, required this.laporan});
+  const DetailLaporanScreen({super.key, required this.laporan, this.onDiubahSarpras});
 
   final Laporan laporan;
+  final ValueChanged<Laporan>? onDiubahSarpras;
 
   @override
   Widget build(BuildContext context) {
@@ -455,7 +558,7 @@ class DetailLaporanScreen extends StatelessWidget {
         title: const Text('Detail Laporan'),
         prefixes: [FHeaderAction.back(semanticsLabel: 'Kembali', onPress: () => Navigator.pop(context))],
       ),
-      child: DetailLaporan(laporan: laporan, onDihapus: () => Navigator.pop(context)),
+      child: DetailLaporan(laporan: laporan, onDihapus: () => Navigator.pop(context), onDiubahSarpras: onDiubahSarpras),
     );
   }
 }

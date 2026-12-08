@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import or_, select
+from sqlalchemy import case, or_, select
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db, sekarang
@@ -91,14 +91,13 @@ def daftar_laporan(
         kueri = kueri.where(Laporan.ruang == ruang)
     if q:
         kueri = kueri.where(or_(Laporan.judul.ilike(f"%{q}%"), Laporan.deskripsi.ilike(f"%{q}%")))
+    if urut == Urut.PRIORITAS:
+        # Urgensi tertinggi dulu, lalu yang paling lama menunggu; dukungan tidak ikut supaya laporan lama tidak tersalip.
+        peringkat = case({u: i for i, u in enumerate(Urgensi)}, value=Laporan.urgensi)
+        return db.scalars(kueri.order_by(peringkat.desc(), Laporan.dibuat_pada, Laporan.id)).all()
     if urut == Urut.TERLAMA:
         return db.scalars(kueri.order_by(Laporan.dibuat_pada, Laporan.id)).all()
-    hasil = db.scalars(kueri.order_by(Laporan.dibuat_pada.desc(), Laporan.id.desc())).all()
-    if urut == Urut.PRIORITAS:
-        # shortcut: urut prioritas di Python karena dukungan ada di kolom JSON; pindah ke SQL bila laporan ribuan
-        tingkat = list(Urgensi)
-        hasil = sorted(hasil, key=lambda l: (-tingkat.index(l.urgensi), -l.dukungan, l.dibuat_pada))
-    return hasil
+    return db.scalars(kueri.order_by(Laporan.dibuat_pada.desc(), Laporan.id.desc())).all()
 
 
 @app.post("/laporan", response_model=LaporanDetail, status_code=201)
