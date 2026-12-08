@@ -14,12 +14,12 @@ def nim_palsu(n: int) -> str:
 
 
 RUANG = [
-    ("VL 4A", "Gedung V", "Senin 08.00-09.40; Rabu 13.00-14.40", Kelayakan.ADA_LAPORAN_TERBUKA),
+    ("VL 4A", "Gedung V", "Senin 08.00-09.40; Rabu 13.00-14.40", Kelayakan.LAYAK),
     ("VL 4B", "Gedung V", "Selasa 10.00-11.40", Kelayakan.LAYAK),
     ("VL 4C", "Gedung V", "Kamis 07.00-09.30", Kelayakan.TIDAK_LAYAK),
-    ("VL 3A", "Gedung V", "Senin 10.00-11.40; Kamis 13.00-14.40", Kelayakan.ADA_LAPORAN_TERBUKA),
+    ("VL 3A", "Gedung V", "Senin 10.00-11.40; Kamis 13.00-14.40", Kelayakan.LAYAK),
     ("VL 3B", "Gedung V", "Jumat 08.00-10.30", Kelayakan.LAYAK),
-    ("KL 2A", "Gedung K", "Selasa 13.00-15.30; Rabu 08.00-09.40", Kelayakan.ADA_LAPORAN_TERBUKA),
+    ("KL 2A", "Gedung K", "Selasa 13.00-15.30; Rabu 08.00-09.40", Kelayakan.LAYAK),
 ]
 
 # (ruang, judul, deskripsi, status, urgensi, pelapor, jumlah dukungan, umur dalam jam, tindak lanjut)

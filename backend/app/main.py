@@ -8,7 +8,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from .database import Base, engine, get_db, sekarang
-from .models import Laporan, Ruang, Status, TindakLanjut, Urgensi, Urut
+from .models import Kelayakan, Laporan, Ruang, Status, TindakLanjut, Urgensi, Urut
 from .schemas import (
     LaporanBaru,
     LaporanDetail,
@@ -56,7 +56,12 @@ def pastikan_menunggu(lap: Laporan) -> None:
 
 @app.get("/ruang", response_model=list[RuangKeluar])
 def daftar_ruang(db: DB):
-    return db.scalars(select(Ruang).order_by(Ruang.kode)).all()
+    terbuka = set(db.scalars(select(Laporan.ruang).where(Laporan.status != Status.DITUTUP)))
+    hasil = [RuangKeluar.model_validate(r) for r in db.scalars(select(Ruang).order_by(Ruang.kode))]
+    for r in hasil:
+        if r.status_kelayakan == Kelayakan.LAYAK and r.kode in terbuka:
+            r.status_kelayakan = Kelayakan.ADA_LAPORAN_TERBUKA
+    return hasil
 
 
 @app.get("/ruang/{kode}/laporan", response_model=list[LaporanKeluar])
@@ -155,7 +160,7 @@ async def unggah_foto(id: int, request: Request, db: DB):
         raise HTTPException(413, "Ukuran foto maksimal 5 MB")
     if not data:
         raise HTTPException(422, "Foto kosong")
-    lap.foto, lap.foto_tipe, lap.foto_url = data, tipe, f"/laporan/{id}/foto"
+    lap.foto, lap.foto_tipe = data, tipe
     db.commit()
     return lap
 

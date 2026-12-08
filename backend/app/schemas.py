@@ -13,7 +13,6 @@ class LaporanUbah(BaseModel):
     ruang: Teks
     judul: Annotated[Teks, StringConstraints(max_length=120)]
     deskripsi: Teks
-    foto_url: str | None = None
     urgensi: Urgensi = Urgensi.SEDANG
 
 

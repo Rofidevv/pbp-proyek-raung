@@ -1,8 +1,10 @@
-from sqlalchemy import func, select
+import pytest
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 
 from app import seed
 from app.database import Base, SessionLocal, engine
-from app.models import TindakLanjut
+from app.models import Ruang, TindakLanjut
 
 from conftest import buat
 
@@ -123,6 +125,49 @@ def test_foto_laporan(klien):
     assert klien.put(url, content=b"abc", headers={"content-type": "text/plain"}).status_code == 415
     assert klien.patch(f"/laporan/{lap['id']}/status", json={"status": "Diproses"}).status_code == 200
     assert klien.put(url, content=b"\xff\xd8abc", headers={"content-type": "image/jpeg"}).status_code == 409
+
+
+def test_ubah_laporan_tidak_menghapus_foto(klien):
+    lap = buat(klien)
+    assert lap["foto_url"] is None
+    url = f"/laporan/{lap['id']}/foto"
+    klien.put(url, content=b"\xff\xd8abc", headers={"content-type": "image/jpeg"})
+    body = {"ruang": "VL 4A", "judul": "a", "deskripsi": "b", "foto_url": None}
+    assert klien.put(f"/laporan/{lap['id']}", json=body).json()["foto_url"] == url
+    assert klien.get(f"/laporan/{lap['id']}").json()["foto_url"] == url
+
+
+def test_database_menolak_nilai_asing_dan_menghapus_berantai(klien):
+    lap = buat(klien)
+    klien.post(f"/laporan/{lap['id']}/tindak-lanjut", json={"catatan_sarpras": "dicek"})
+    for sql in (
+        "UPDATE laporan SET status = 'Hilang'",
+        "UPDATE laporan SET urgensi = 'Darurat'",
+        "UPDATE ruang SET status_kelayakan = 'ada_laporan_terbuka'",
+    ):
+        with pytest.raises(IntegrityError), engine.begin() as c:
+            c.execute(text(sql))
+    with engine.connect() as c:
+        # SQLite baru menegakkan FK bila diminta per koneksi; Postgres selalu.
+        c.exec_driver_sql("PRAGMA foreign_keys = ON")
+        c.execute(text("DELETE FROM laporan"))
+        assert c.scalar(text("SELECT count(*) FROM tindak_lanjut")) == 0
+        c.rollback()
+        c.exec_driver_sql("PRAGMA foreign_keys = OFF")
+
+
+def test_kelayakan_dihitung_dari_laporan(klien):
+    kelayakan = lambda: {r["kode"]: r["status_kelayakan"] for r in klien.get("/ruang").json()}
+    lap = buat(klien)
+    buat(klien, ruang="KL 1A")
+    with SessionLocal() as db:
+        db.get(Ruang, "KL 1A").status_kelayakan = "tidak_layak"
+        db.commit()
+    assert kelayakan() == {"VL 4A": "ada_laporan_terbuka", "KL 1A": "tidak_layak"}
+    klien.patch(f"/laporan/{lap['id']}/status", json={"status": "Selesai"})
+    assert kelayakan()["VL 4A"] == "ada_laporan_terbuka"
+    klien.patch(f"/laporan/{lap['id']}/status", json={"status": "Ditutup"})
+    assert kelayakan()["VL 4A"] == "layak"
 
 
 def test_tutup_oleh_pelapor(klien):

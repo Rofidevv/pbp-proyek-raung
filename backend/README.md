@@ -31,16 +31,18 @@ Ruang (1) -> Laporan (banyak) -> TindakLanjut (banyak).
 
 | Entitas | Field | Catatan |
 | --- | --- | --- |
-| Ruang | `kode`, `gedung`, `jadwal_pakai`, `status_kelayakan`, `dibuat_pada` | `kode` adalah isi QR di pintu, misalnya `VL 4A`. |
-| Laporan | `id`, `ruang`, `judul`, `deskripsi`, `foto_url`, `status`, `urgensi`, `nim_pelapor`, `dukungan`, `dibuat_pada`, `diubah_pada` | `ruang` menunjuk `Ruang.kode`. Server menyimpan daftar NIM pendukung, respons hanya memuat jumlahnya (`dukungan`). |
-| TindakLanjut | `id`, `laporan_id`, `catatan_sarpras`, `ditutup_oleh_pelapor`, `dibuat_pada` | Ikut terhapus saat laporannya dihapus. |
+| Ruang | `kode`, `gedung`, `jadwal_pakai`, `status_kelayakan`, `dibuat_pada` | `kode` adalah isi QR di pintu, misalnya `VL 4A`. Kolom `status_kelayakan` hanya berisi penilaian sarpras (`layak` atau `tidak_layak`); `GET /ruang` mengirim `ada_laporan_terbuka` bila ruang `layak` masih punya laporan yang belum Ditutup. |
+| Laporan | `id`, `ruang`, `judul`, `deskripsi`, `foto`, `foto_tipe`, `status`, `urgensi`, `nim_pelapor`, `pendukung`, `dibuat_pada`, `diubah_pada` | `ruang` menunjuk `Ruang.kode` (ber-index, `ON DELETE CASCADE`). Respons tidak memuat `foto`, `foto_tipe`, dan `pendukung`; gantinya `foto_url` (`/laporan/{id}/foto`, atau `null` bila tanpa foto) dan `dukungan` (jumlah NIM pendukung). Body `PUT /laporan/{id}` tidak bisa mengubah foto. |
+| TindakLanjut | `id`, `laporan_id`, `catatan_sarpras`, `ditutup_oleh_pelapor`, `dibuat_pada` | `laporan_id` menunjuk `Laporan.id` (ber-index, `ON DELETE CASCADE`), jadi ikut terhapus saat laporannya dihapus. |
 
-Nilai tetap:
+Nilai tetap, dijaga CHECK di database:
 
 - `status`: `Menunggu`, `Diproses`, `Selesai`, `Ditutup`.
 - `urgensi`: `Rendah`, `Sedang`, `Mendesak` (bawaan `Sedang`).
-- `status_kelayakan`: `layak`, `ada_laporan_terbuka`, `tidak_layak`.
+- `status_kelayakan`: kolom `layak` atau `tidak_layak`; respons `GET /ruang` bisa juga `ada_laporan_terbuka`.
 - Waktu dalam WIB tanpa offset, contoh `2026-11-18T22:10:00.123456`.
+
+Skema dibekukan sejak S3-01 (#20): setiap perubahan tabel harus lewat kartu baru, lalu Neon diisi ulang dengan `python -m app.seed`.
 
 Pesan galat ada di field `detail`, contoh `{"detail": "Laporan 9999 tidak ada"}`.
 
