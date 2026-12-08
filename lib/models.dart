@@ -88,3 +88,17 @@ class Laporan {
   final int dukungan;
   final DateTime dibuatPada;
 }
+
+class TindakLanjut {
+  const TindakLanjut({required this.catatanSarpras, required this.ditutupOlehPelapor, required this.dibuatPada});
+
+  factory TindakLanjut.fromJson(Map<String, dynamic> j) => TindakLanjut(
+        catatanSarpras: j['catatan_sarpras'],
+        ditutupOlehPelapor: j['ditutup_oleh_pelapor'],
+        dibuatPada: DateTime.parse(j['dibuat_pada']),
+      );
+
+  final String catatanSarpras;
+  final bool ditutupOlehPelapor;
+  final DateTime dibuatPada;
+}

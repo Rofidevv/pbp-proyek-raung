@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +6,7 @@ import '../api.dart';
 import '../models.dart';
 import '../sesi.dart';
 import '../widgets/label_tingkat.dart';
+import '../widgets/pesan_galat.dart';
 
 /// Isi detail tanpa Scaffold; dipakai di panel kanan Daftar dan di halaman push.
 class DetailLaporan extends StatefulWidget {
@@ -22,6 +24,45 @@ class _DetailLaporanState extends State<DetailLaporan> {
 
   bool get _sudah => didukungSaya.contains(_laporan.id) || _laporan.nimPelapor == nimSaya;
 
+  List<TindakLanjut>? _riwayat;
+  String? _galatRiwayat;
+  Uint8List? _foto;
+  String? _galatFoto;
+
+  @override
+  void initState() {
+    super.initState();
+    _muatRiwayat();
+    _muatFoto();
+  }
+
+  Future<void> _muatRiwayat() async {
+    setState(() => _galatRiwayat = null);
+    try {
+      final (laporan, riwayat) = await ambilDetailLaporan(_laporan.id);
+      if (mounted) {
+        setState(() {
+          _laporan = laporan;
+          _riwayat = riwayat;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _galatRiwayat = pesanGalat(e));
+    }
+  }
+
+  Future<void> _muatFoto() async {
+    final url = widget.laporan.fotoUrl;
+    if (url == null) return;
+    setState(() => _galatFoto = null);
+    try {
+      final foto = await ambilFoto(url);
+      if (mounted) setState(() => _foto = foto);
+    } catch (e) {
+      if (mounted) setState(() => _galatFoto = pesanGalat(e));
+    }
+  }
+
   Future<void> _dukung() async {
     final nim = await mintaNim(context);
     if (nim == null || !mounted) return;
@@ -38,9 +79,63 @@ class _DetailLaporanState extends State<DetailLaporan> {
     }
   }
 
+  Widget _fotoLaporan() {
+    final c = context.theme.colors;
+    Widget kotak(Widget isi) => ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: SizedBox(height: 220, width: double.infinity, child: isi),
+        );
+    if (widget.laporan.fotoUrl == null) {
+      return Text('Laporan ini tidak punya foto.', style: TextStyle(color: c.mutedForeground));
+    }
+    if (_galatFoto != null) {
+      return kotak(ColoredBox(color: c.muted, child: PesanGalat(_galatFoto!, onCobaLagi: _muatFoto)));
+    }
+    final foto = _foto;
+    if (foto == null) {
+      return kotak(ColoredBox(color: c.muted, child: const Center(child: FCircularProgress())));
+    }
+    return FTappable.static(
+      focusedOutlineStyle: FFocusedOutlineStyleDelta.delta(borderRadius: BorderRadius.circular(12)),
+      semanticsLabel: 'Buka foto penuh',
+      onPress: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _FotoPenuh(foto))),
+      child: kotak(Image.memory(
+        foto,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => const Center(child: Text('Foto tidak bisa ditampilkan.')),
+      )),
+    );
+  }
+
+  List<Widget> _riwayatTindakLanjut() {
+    final redup = context.theme.colors.mutedForeground;
+    if (_galatRiwayat != null) return [PesanGalat(_galatRiwayat!, onCobaLagi: _muatRiwayat)];
+    final riwayat = _riwayat;
+    if (riwayat == null) {
+      return const [Padding(padding: EdgeInsets.all(16), child: Center(child: FCircularProgress()))];
+    }
+    if (riwayat.isEmpty) return [Text('Belum ada tindak lanjut', style: TextStyle(color: redup))];
+    return [
+      for (final t in riwayat)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${_tanggal(t.dibuatPada)} · ${t.ditutupOlehPelapor ? 'Pelapor' : 'Sarpras'}',
+                style: TextStyle(color: redup, fontSize: 12),
+              ),
+              const SizedBox(height: 2),
+              Text(t.catatanSarpras, style: const TextStyle(height: 1.5)),
+            ],
+          ),
+        ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
-    final d = _laporan.dibuatPada;
     final redup = context.theme.colors.mutedForeground;
     Widget baris(String label, Widget isi) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -62,7 +157,7 @@ class _DetailLaporanState extends State<DetailLaporan> {
         Text(_laporan.judul, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, height: 1.25)),
         const SizedBox(height: 12),
         baris('Ruang', FBadge(variant: FBadgeVariant.secondary, child: Text(_laporan.ruang))),
-        baris('Dibuat', Text('${d.day}/${d.month}/${d.year}')),
+        baris('Dibuat', Text(_tanggal(_laporan.dibuatPada))),
         const SizedBox(height: 16),
         _JejakStatus(_laporan.status),
         const SizedBox(height: 16),
@@ -100,11 +195,53 @@ class _DetailLaporanState extends State<DetailLaporan> {
           ),
         ],
         const SizedBox(height: 16),
+        _fotoLaporan(),
+        const SizedBox(height: 16),
         Text(_laporan.deskripsi, style: const TextStyle(height: 1.6)),
+        const SizedBox(height: 24),
+        const Text('Tindak lanjut', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        ..._riwayatTindakLanjut(),
       ],
     );
   }
 }
+
+/// Escape ikut menutup karena sarpras membuka foto dari desktop.
+class _FotoPenuh extends StatelessWidget {
+  const _FotoPenuh(this.foto);
+
+  final Uint8List foto;
+
+  @override
+  Widget build(BuildContext context) {
+    void tutup() => Navigator.pop(context);
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): tutup},
+      child: Focus(
+        autofocus: true,
+        child: FScaffold(
+          header: FHeader.nested(
+            title: const Text('Foto Laporan'),
+            prefixes: [FHeaderAction.back(semanticsLabel: 'Kembali', onPress: tutup)],
+          ),
+          child: InteractiveViewer(
+            maxScale: 4,
+            child: Center(
+              child: Image.memory(
+                foto,
+                semanticLabel: 'Foto laporan',
+                errorBuilder: (_, _, _) => const Text('Foto tidak bisa ditampilkan.'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String _tanggal(DateTime d) => '${d.day}/${d.month}/${d.year}';
 
 /// Empat langkah status sebagai titik bersambung; langkah yang sudah dilewati berwarna primary.
 class _JejakStatus extends StatelessWidget {

@@ -50,6 +50,18 @@ Future<List<Laporan>> ambilLaporanRuang(String kode) async => [
         Laporan.fromJson(j)
     ];
 
+// Server mengirim tindak lanjut terbaru dulu; klien tidak mengurutkan ulang.
+Future<(Laporan, List<TindakLanjut>)> ambilDetailLaporan(int id) async {
+  final j = _json(await klien.get(_uri('/laporan/$id')));
+  return (Laporan.fromJson(j), [for (final t in j['tindak_lanjut']) TindakLanjut.fromJson(t)]);
+}
+
+Future<Uint8List> ambilFoto(String url) async {
+  final r = await klien.get(_uri(url));
+  if (r.statusCode != 200) throw ApiGagal(r.statusCode, 'Foto tidak bisa dimuat (${r.statusCode})');
+  return r.bodyBytes;
+}
+
 Future<Laporan> buatLaporan({
   required String ruang,
   required String judul,
