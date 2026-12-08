@@ -10,6 +10,9 @@ String? nimSaya;
 
 final didukungSaya = <int>{};
 
+// Dinaikkan Detail setelah laporan ditutup, diubah, atau dihapus; tab Ruang dan Daftar (IndexedStack, tidak dimuat ulang saat pindah tab) mendengarnya.
+final laporanBerubah = ValueNotifier(0);
+
 Future<String?> mintaNim(BuildContext context) async {
   if (nimSaya != null) return nimSaya;
   final formKey = GlobalKey<FormState>();
