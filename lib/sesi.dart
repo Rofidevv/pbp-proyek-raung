@@ -5,6 +5,10 @@ import 'package:material_ui/material_ui.dart';
 // Kamera, foto, dan dukungan hanya di Android (lihat docs/matriks-fitur-platform.md).
 bool get hpAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
+// Urgensi final, status, dan tindak lanjut sarpras hanya di aplikasi desktop (matriks R-10).
+bool get desktop =>
+    !kIsWeb && const {TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.macOS}.contains(defaultTargetPlatform);
+
 // shortcut: NIM hanya diingat selama aplikasi terbuka; simpan ke penyimpanan lokal di R-08
 String? nimSaya;
 

@@ -10,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:raung/api.dart';
 import 'package:raung/main.dart';
 import 'package:raung/screens/daftar_laporan_screen.dart';
+import 'package:raung/screens/detail_laporan_screen.dart';
 import 'package:raung/sesi.dart';
 
 const _ruang = [
@@ -78,6 +79,42 @@ Future<http.Response> _server(http.Request req) async {
   }
   return _balas({'detail': 'tidak ada'}, 404);
 }
+
+// Lampu lebih lama dari LCD (sama-sama Mendesak, dukungan lebih sedikit); Kursi paling lama tetapi Rendah.
+List<Map<String, dynamic>> _dataSarpras() => [
+      for (final l in _laporan)
+        {
+          ...l,
+          if (l['id'] == 15) 'dibuat_pada': '2026-11-18T08:00:00',
+          if (l['id'] == 14) 'dibuat_pada': '2026-11-15T08:00:00',
+        },
+    ];
+
+/// PATCH status dan POST tindak lanjut mengubah [data]; setiap permintaan selain GET dicatat ke [kiriman].
+MockClient _klienSarpras(List<Map<String, dynamic>> data, List<String> kiriman) => MockClient((req) async {
+      final p = req.url.pathSegments;
+      if (req.method != 'GET') kiriman.add('${req.method} ${req.url.path} ${req.body}');
+      if (req.method == 'GET' && req.url.path == '/laporan') return _balas(data);
+      if (req.method == 'GET' && p.length == 2 && p[0] == 'laporan') {
+        final l = data.firstWhere((l) => l['id'] == int.parse(p[1]));
+        return _balas({...l, 'tindak_lanjut': _tindakLanjut[l['id']] ?? []});
+      }
+      if (req.method == 'PATCH' && p.length == 3 && p[2] == 'status') {
+        final l = data.firstWhere((l) => l['id'] == int.parse(p[1]))..addAll(jsonDecode(req.body) as Map<String, dynamic>);
+        return _balas({...l, 'tindak_lanjut': []});
+      }
+      if (req.method == 'POST' && p.length == 3 && p[2] == 'tindak-lanjut') {
+        final catatan = (jsonDecode(req.body) as Map<String, dynamic>)['catatan_sarpras'];
+        return _balas({
+          'id': 50,
+          'laporan_id': int.parse(p[1]),
+          'catatan_sarpras': catatan,
+          'ditutup_oleh_pelapor': false,
+          'dibuat_pada': '2026-11-23T10:00:00',
+        }, 201);
+      }
+      return _server(req);
+    });
 
 Future<void> _dukungDenganNim(WidgetTester tester, String nim) async {
   await tester.tap(find.text('LCD proyektor tidak bisa dimatikan'));
@@ -493,5 +530,103 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Kipas angin berisik'), findsNothing);
     expect(find.text('LCD proyektor tidak bisa dimatikan'), findsOneWidget);
+  });
+
+  group('Dasbor Sarpras desktop', () {
+    Future<void> bukaSarpras(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1240, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(const LaporFasApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sarpras'));
+      await tester.pumpAndSettle();
+    }
+
+    final tabel = find.byType(DataTable);
+    final panel = find.byType(DetailLaporan);
+    Finder dalamTabel(String teks) => find.descendant(of: tabel, matching: find.text(teks));
+    Finder dalamPanel(Finder f) => find.descendant(of: panel, matching: f);
+    final desktopSaja = TargetPlatformVariant.only(TargetPlatform.windows);
+
+    testWidgets('Antrean sarpras urut urgensi lalu yang paling lama menunggu, panel di kanan', (tester) async {
+      klien = _klienSarpras(_dataSarpras(), []);
+      await bukaSarpras(tester);
+      double y(String judul) => tester.getTopLeft(dalamTabel(judul)).dy;
+
+      expect(y('Lampu depan mati'), lessThan(y('LCD proyektor tidak bisa dimatikan')));
+      expect(y('LCD proyektor tidak bisa dimatikan'), lessThan(y('Kursi patah 4 buah')));
+      expect(dalamTabel('Kipas angin berisik'), findsNothing);
+      expect(dalamTabel('Stop kontak longgar'), findsNothing);
+      expect(tester.getRect(dalamTabel('Status')).right, lessThanOrEqualTo(tester.getRect(panel).left));
+      expect(find.text('Catatan tindak lanjut'), findsOneWidget);
+    }, variant: desktopSaja);
+
+    testWidgets('Ubah urgensi final langsung memindahkan laporan di antrean', (tester) async {
+      final kiriman = <String>[];
+      klien = _klienSarpras(_dataSarpras(), kiriman);
+      await bukaSarpras(tester);
+      double y(String judul) => tester.getTopLeft(dalamTabel(judul)).dy;
+
+      await tester.tap(dalamTabel('Kursi patah 4 buah'));
+      await tester.pumpAndSettle();
+      await tester.tap(dalamPanel(find.widgetWithText(FButton, 'Mendesak')));
+      await tester.pumpAndSettle();
+
+      expect(kiriman, ['PATCH /laporan/14/status {"status":"Diproses","urgensi":"Mendesak"}']);
+      expect(y('Kursi patah 4 buah'), lessThan(y('Lampu depan mati')));
+      expect(dalamPanel(find.text('Kursi patah 4 buah')), findsOneWidget);
+      expect(find.text('Urgensi final diubah menjadi Mendesak.'), findsOneWidget);
+    }, variant: desktopSaja);
+
+    testWidgets('Tindak lanjut kosong ditolak, catatan terisi tersimpan', (tester) async {
+      final kiriman = <String>[];
+      klien = _klienSarpras(_dataSarpras(), kiriman);
+      await bukaSarpras(tester);
+
+      await tester.tap(find.text('Simpan catatan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Catatan tindak lanjut wajib diisi'), findsOneWidget);
+
+      await tester.enterText(find.byType(EditableText), '   ');
+      await tester.tap(find.text('Simpan catatan'));
+      await tester.pumpAndSettle();
+      expect(find.text('Catatan tindak lanjut wajib diisi'), findsOneWidget);
+      expect(kiriman, isEmpty);
+
+      await tester.enterText(find.byType(EditableText), 'Teknisi mengganti dua lampu.');
+      await tester.tap(find.text('Simpan catatan'));
+      await tester.pumpAndSettle();
+      expect(kiriman, ['POST /laporan/15/tindak-lanjut {"catatan_sarpras":"Teknisi mengganti dua lampu."}']);
+      expect(find.text('Teknisi mengganti dua lampu.'), findsOneWidget);
+      expect(find.text('Belum ada tindak lanjut'), findsNothing);
+      expect(find.text('Tindak lanjut tersimpan.'), findsOneWidget);
+    }, variant: desktopSaja);
+
+    testWidgets('Tandai Selesai meminta konfirmasi lalu laporan keluar dari antrean', (tester) async {
+      final kiriman = <String>[];
+      klien = _klienSarpras(_dataSarpras(), kiriman);
+      await bukaSarpras(tester);
+
+      await tester.tap(dalamTabel('LCD proyektor tidak bisa dimatikan'));
+      await tester.pumpAndSettle();
+      // _JejakStatus juga memuat teks "Selesai", jadi cari tombolnya.
+      final selesai = dalamPanel(find.widgetWithText(FButton, 'Selesai'));
+      await tester.tap(selesai);
+      await tester.pumpAndSettle();
+      expect(find.text('Tandai selesai?'), findsOneWidget);
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(kiriman, isEmpty);
+
+      await tester.tap(selesai);
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(of: find.byType(FDialog), matching: find.text('Selesai')));
+      await tester.pumpAndSettle();
+
+      expect(kiriman, ['PATCH /laporan/12/status {"status":"Selesai","urgensi":"Mendesak"}']);
+      expect(dalamTabel('LCD proyektor tidak bisa dimatikan'), findsNothing);
+      expect(find.text('Status diubah menjadi Selesai.'), findsOneWidget);
+    }, variant: desktopSaja);
   });
 }

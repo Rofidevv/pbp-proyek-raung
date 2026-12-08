@@ -99,3 +99,16 @@ Future<Laporan> dukung(int id, String nim) async => Laporan.fromJson(_json(await
       headers: _jsonHeader,
       body: jsonEncode({'nim': nim}),
     )));
+
+// PATCH mewajibkan status, jadi status dan urgensi selalu dikirim berdua.
+Future<Laporan> ubahStatus(int id, StatusLaporan status, Urgensi urgensi) async => Laporan.fromJson(_json(await klien.patch(
+      _uri('/laporan/$id/status'),
+      headers: _jsonHeader,
+      body: jsonEncode({'status': status.label, 'urgensi': urgensi.label}),
+    )));
+
+Future<TindakLanjut> tambahTindakLanjut(int id, String catatan) async => TindakLanjut.fromJson(_json(await klien.post(
+      _uri('/laporan/$id/tindak-lanjut'),
+      headers: _jsonHeader,
+      body: jsonEncode({'catatan_sarpras': catatan}),
+    )));
