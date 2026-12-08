@@ -18,6 +18,8 @@ FThemeData temaLaporFas(Brightness b) {
     mutedForeground: Color(gelap ? 0xFF9DB0A9 : 0xFF5A6B65),
     error: Color(gelap ? 0xFFFFDAD6 : 0xFF93000A),
     errorForeground: Color(gelap ? 0xFF93000A : 0xFFFFFFFF),
+    destructive: Color(gelap ? 0xFFFFDAD6 : 0xFF93000A),
+    destructiveForeground: Color(gelap ? 0xFF93000A : 0xFFFFFFFF),
     card: Color(gelap ? 0xFF172521 : 0xFFFFFFFF),
     border: Color(gelap ? 0xFF26362F : 0xFFDCE5E1),
   );

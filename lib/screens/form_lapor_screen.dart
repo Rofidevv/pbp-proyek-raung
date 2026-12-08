@@ -9,10 +9,18 @@ import '../models.dart';
 import '../sesi.dart';
 import '../widgets/pelat_ruang.dart';
 
-class FormLaporScreen extends StatefulWidget {
-  const FormLaporScreen({super.key, required this.ruang});
+String _tipeFoto(XFile f) => f.mimeType ?? (f.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
 
-  final Ruang ruang;
+class FormLaporScreen extends StatefulWidget {
+  const FormLaporScreen({super.key, required Ruang this.ruang}) : laporan = null, fotoLama = null;
+
+  const FormLaporScreen.ubah({super.key, required Laporan this.laporan, this.fotoLama}) : ruang = null;
+
+  final Ruang? ruang;
+
+  /// Terisi pada mode ubah.
+  final Laporan? laporan;
+  final Uint8List? fotoLama;
 
   @override
   State<FormLaporScreen> createState() => _FormLaporScreenState();
@@ -22,8 +30,8 @@ class _FormLaporScreenState extends State<FormLaporScreen> {
   static const _fotoMaks = 5 * 1024 * 1024;
 
   final _formKey = GlobalKey<FormState>();
-  final _judul = TextEditingController();
-  final _deskripsi = TextEditingController();
+  late final _judul = TextEditingController(text: widget.laporan?.judul);
+  late final _deskripsi = TextEditingController(text: widget.laporan?.deskripsi);
   XFile? _foto;
   Uint8List? _bytes;
   int? _ukuran;
@@ -61,23 +69,42 @@ class _FormLaporScreenState extends State<FormLaporScreen> {
     });
   }
 
+  Future<void> _simpanUbahan(Laporan lama) async {
+    setState(() => _mengirim = true);
+    try {
+      await ubahLaporan(lama, judul: _judul.text.trim(), deskripsi: _deskripsi.text.trim());
+      final foto = _foto;
+      if (foto != null) await unggahFoto(lama.id, _bytes!, _tipeFoto(foto));
+      if (!mounted) return;
+      showFToast(context: context, title: const Text('Perubahan tersimpan.'));
+      Navigator.pop(context, foto != null);
+    } catch (e) {
+      if (mounted) showFToast(context: context, title: Text(pesanGalat(e)));
+    } finally {
+      if (mounted) setState(() => _mengirim = false);
+    }
+  }
+
   Future<void> _simpan() async {
+    final lama = widget.laporan;
     final valid = _formKey.currentState!.validate();
-    if (_foto == null) setState(() => _galatFoto = 'Foto wajib dipilih');
-    if (!valid || _foto == null) return;
+    final butuhFoto = lama == null && _foto == null;
+    if (butuhFoto) setState(() => _galatFoto = 'Foto wajib dipilih');
+    if (!valid || butuhFoto) return;
+    if (lama != null) return _simpanUbahan(lama);
     final nim = await mintaNim(context);
     if (nim == null || !mounted) return;
     setState(() => _mengirim = true);
     try {
       final lap = await buatLaporan(
-        ruang: widget.ruang.kode,
+        ruang: widget.ruang!.kode,
         judul: _judul.text.trim(),
         deskripsi: _deskripsi.text.trim(),
         nim: nim,
       );
       try {
         final foto = _foto!;
-        final tipe = foto.mimeType ?? (foto.name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg');
+        final tipe = _tipeFoto(foto);
         await unggahFoto(lap.id, _bytes!, tipe);
       } catch (_) {
         // Laporan tanpa foto tidak boleh tertinggal.
@@ -99,14 +126,20 @@ class _FormLaporScreenState extends State<FormLaporScreen> {
     const jarak = SizedBox(height: 16);
     return FScaffold(
       header: FHeader.nested(
-        title: const Text('Form Lapor'),
+        title: Text(widget.laporan == null ? 'Form Lapor' : 'Ubah Laporan'),
         prefixes: [FHeaderAction.back(semanticsLabel: 'Kembali', onPress: () => Navigator.pop(context))],
       ),
       child: Form(
         key: _formKey,
         child: ListView(
           children: [
-            PelatRuang(widget.ruang, kecil: true),
+            if (widget.ruang case final ruang?)
+              PelatRuang(ruang, kecil: true)
+            else
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FBadge(variant: FBadgeVariant.secondary, child: Text(widget.laporan!.ruang)),
+              ),
             jarak,
             FTextFormField(
               label: const Text('Judul'),
@@ -144,14 +177,14 @@ class _FormLaporScreenState extends State<FormLaporScreen> {
                 ),
               ],
             ),
-            if (_bytes != null) ...[
+            if ((_bytes ?? widget.fotoLama) case final pratinjau?) ...[
               jarak,
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.memory(_bytes!, height: 160, width: double.infinity, fit: BoxFit.cover),
+                child: Image.memory(pratinjau, height: 160, width: double.infinity, fit: BoxFit.cover),
               ),
               const SizedBox(height: 8),
-              Text('Foto: ${_foto!.name} (${(_ukuran! / 1048576).toStringAsFixed(1)} MB)'),
+              Text(_foto == null ? 'Foto saat ini' : 'Foto: ${_foto!.name} (${(_ukuran! / 1048576).toStringAsFixed(1)} MB)'),
             ],
             if (_galatFoto != null) ...[
               jarak,
