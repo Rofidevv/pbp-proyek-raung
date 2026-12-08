@@ -4,10 +4,12 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:flutter/services.dart';
 import 'package:http/testing.dart';
 
 import 'package:raung/api.dart';
 import 'package:raung/main.dart';
+import 'package:raung/screens/daftar_laporan_screen.dart';
 import 'package:raung/sesi.dart';
 
 const _ruang = [
@@ -29,28 +31,48 @@ Map<String, dynamic> _lap(int id, String ruang, String judul, String deskripsi, 
     };
 
 final _laporan = [
-  _lap(12, 'VL 4A', 'LCD proyektor tidak bisa dimatikan', 'Tombol power tidak merespons sejak kuliah pertama.', 'Menunggu', 'Mendesak', 7),
+  {..._lap(12, 'VL 4A', 'LCD proyektor tidak bisa dimatikan', 'Tombol power tidak merespons sejak kuliah pertama.', 'Menunggu', 'Mendesak', 7), 'foto_url': '/laporan/12/foto'},
   _lap(15, 'VL 4C', 'Lampu depan mati', 'Dua lampu dekat papan tulis mati.', 'Menunggu', 'Mendesak', 5),
   _lap(11, 'VL 4A', 'Stop kontak longgar', 'Colokan di meja dosen mudah lepas.', 'Ditutup', 'Rendah', 2),
 ];
 
+final _png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
+
+// Urutan seperti server: terbaru dulu.
+const _tindakLanjut = {
+  12: [
+    {'id': 2, 'laporan_id': 12, 'catatan_sarpras': 'Remote proyektor cadangan sudah diantar.', 'ditutup_oleh_pelapor': false, 'dibuat_pada': '2026-11-22T10:00:00'},
+    {'id': 1, 'laporan_id': 12, 'catatan_sarpras': 'Teknisi memeriksa tombol power.', 'ditutup_oleh_pelapor': false, 'dibuat_pada': '2026-11-21T08:30:00'},
+  ],
+};
+
+http.Response _balas(Object isi, [int kode = 200]) =>
+    http.Response(jsonEncode(isi), kode, headers: {'content-type': 'application/json; charset=utf-8'});
+
 Future<http.Response> _server(http.Request req) async {
-  http.Response balas(Object isi, [int kode = 200]) =>
-      http.Response(jsonEncode(isi), kode, headers: {'content-type': 'application/json; charset=utf-8'});
   final p = req.url.pathSegments;
-  if (req.method == 'GET' && p.length == 1 && p[0] == 'ruang') return balas(_ruang);
-  if (req.method == 'GET' && p.length == 1 && p[0] == 'laporan') return balas(_laporan);
+  if (req.method == 'GET' && p.length == 1 && p[0] == 'ruang') return _balas(_ruang);
+  if (req.method == 'GET' && p.length == 1 && p[0] == 'laporan') return _balas(_laporan);
   if (req.method == 'GET' && p.length == 3 && p[0] == 'ruang' && p[2] == 'laporan') {
-    return balas([for (final l in _laporan) if (l['ruang'] == p[1]) l]);
+    return _balas([for (final l in _laporan) if (l['ruang'] == p[1]) l]);
+  }
+  if (req.method == 'GET' && p.length == 2 && p[0] == 'laporan') {
+    final id = int.parse(p[1]);
+    for (final l in _laporan) {
+      if (l['id'] == id) return _balas({...l, 'tindak_lanjut': _tindakLanjut[id] ?? []});
+    }
+  }
+  if (req.method == 'GET' && p.length == 3 && p[0] == 'laporan' && p[2] == 'foto') {
+    return http.Response.bytes(_png, 200, headers: {'content-type': 'image/png'});
   }
   if (req.method == 'POST' && p.length == 3 && p[0] == 'laporan' && p[2] == 'dukungan') {
     if (jsonDecode(req.body)['nim'] == '243401009') {
-      return balas({'detail': 'Kamu sudah mendukung laporan ini'}, 409);
+      return _balas({'detail': 'Kamu sudah mendukung laporan ini'}, 409);
     }
     final l = _laporan.firstWhere((l) => l['id'] == int.parse(p[1]));
-    return balas({...l, 'dukungan': (l['dukungan'] as int) + 1}, 201);
+    return _balas({...l, 'dukungan': (l['dukungan'] as int) + 1}, 201);
   }
-  return balas({'detail': 'tidak ada'}, 404);
+  return _balas({'detail': 'tidak ada'}, 404);
 }
 
 Future<void> _dukungDenganNim(WidgetTester tester, String nim) async {
@@ -163,5 +185,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Judul wajib diisi'), findsOneWidget);
     expect(find.text('Foto wajib dipilih'), findsOneWidget);
+  });
+
+  testWidgets('Detail menampilkan riwayat tindak lanjut atau Belum ada tindak lanjut', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Teknisi memeriksa tombol power.'), findsOneWidget);
+    expect(find.text('Remote proyektor cadangan sudah diantar.'), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+
+    await tester.tap(find.text('Lampu depan mati'));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum ada tindak lanjut'), findsOneWidget);
+    expect(find.text('Laporan ini tidak punya foto.'), findsOneWidget);
+  });
+
+  testWidgets('Foto dibuka penuh, Escape menutup, kembali ke posisi daftar semula', (tester) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final semantik = tester.ensureSemantics();
+
+    final banyak = [
+      for (var i = 1; i <= 20; i++)
+        {
+          ..._lap(100 + i, 'VL 4A', 'Laporan uji $i', 'Deskripsi uji $i.', 'Menunggu', 'Sedang', 1),
+          'foto_url': '/laporan/${100 + i}/foto',
+        },
+    ];
+    klien = MockClient((req) async => req.method == 'GET' && req.url.path == '/laporan' ? _balas(banyak) : _server(req));
+
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+    final gulir = find.descendant(of: find.byType(DaftarLaporanScreen), matching: find.byType(Scrollable)).first;
+    await tester.scrollUntilVisible(find.text('Laporan uji 15'), 200, scrollable: gulir);
+    await tester.pumpAndSettle();
+    final sebelum = tester.state<ScrollableState>(gulir).position.pixels;
+    expect(sebelum, greaterThan(0));
+
+    await tester.tap(find.text('Laporan uji 15'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Buka foto penuh'));
+    await tester.pumpAndSettle();
+    expect(find.text('Foto Laporan'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Detail Laporan'), findsOneWidget);
+    expect(find.text('Foto Laporan'), findsNothing);
+
+    await tester.tap(find.byIcon(FLucideIcons.arrowLeft));
+    await tester.pumpAndSettle();
+    expect(tester.state<ScrollableState>(gulir).position.pixels, sebelum);
+    semantik.dispose();
   });
 }
