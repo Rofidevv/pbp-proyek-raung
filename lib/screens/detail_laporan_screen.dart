@@ -7,12 +7,19 @@ import '../models.dart';
 import '../sesi.dart';
 import '../widgets/label_tingkat.dart';
 import '../widgets/pesan_galat.dart';
+import 'form_lapor_screen.dart';
 
 /// Isi detail tanpa Scaffold; dipakai di panel kanan Daftar dan di halaman push.
 class DetailLaporan extends StatefulWidget {
-  const DetailLaporan({super.key, required this.laporan});
+  const DetailLaporan({super.key, required this.laporan, required this.onDihapus, this.onDiubah});
 
   final Laporan laporan;
+
+  /// Halaman push menutup diri; panel Daftar memuat ulang daftar.
+  final VoidCallback onDihapus;
+
+  /// Hanya panel Daftar yang perlu: halaman push sudah memuat ulang induknya setelah ditutup.
+  final VoidCallback? onDiubah;
 
   @override
   State<DetailLaporan> createState() => _DetailLaporanState();
@@ -74,6 +81,38 @@ class _DetailLaporanState extends State<DetailLaporan> {
     } catch (e) {
       if (e is ApiGagal && e.kode == 409) didukungSaya.add(_laporan.id);
       if (mounted) showFToast(context: context, title: Text(pesanGalat(e)));
+    } finally {
+      if (mounted) setState(() => _mengirim = false);
+    }
+  }
+
+  bool get _bisaDiubah => _laporan.nimPelapor == nimSaya && _laporan.status == StatusLaporan.menunggu;
+
+  Future<void> _ubah() async {
+    final fotoDiganti = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => FormLaporScreen.ubah(laporan: _laporan, fotoLama: _foto)),
+    );
+    if (!mounted) return;
+    // Selalu muat ulang: PUT bisa sudah tersimpan walau form ditutup setelah unggah foto gagal.
+    _muatRiwayat();
+    if (fotoDiganti == true) _muatFoto();
+    widget.onDiubah?.call();
+  }
+
+  Future<void> _hapus() async {
+    if (!await _yakinHapus(context, _laporan.judul) || !mounted) return;
+    setState(() => _mengirim = true);
+    try {
+      await hapusLaporan(_laporan.id);
+      if (!mounted) return;
+      showFToast(context: context, title: const Text('Laporan dihapus.'));
+      widget.onDihapus();
+    } catch (e) {
+      if (!mounted) return;
+      showFToast(context: context, title: Text(pesanGalat(e)));
+      // 409: status sudah bukan Menunggu; muat ulang supaya tombol hilang.
+      if (e is ApiGagal && e.kode == 409) _muatRiwayat();
     } finally {
       if (mounted) setState(() => _mengirim = false);
     }
@@ -193,6 +232,28 @@ class _DetailLaporanState extends State<DetailLaporan> {
             onPress: _sudah || _mengirim ? null : _dukung,
             child: Text(_sudah ? 'Sudah didukung' : 'Saya juga mengalami'),
           ),
+          if (_bisaDiubah) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: FButton(
+                    variant: FButtonVariant.outline,
+                    onPress: _mengirim ? null : _ubah,
+                    child: const Text('Ubah'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FButton(
+                    variant: FButtonVariant.destructive,
+                    onPress: _mengirim ? null : _hapus,
+                    child: const Text('Hapus'),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
         const SizedBox(height: 16),
         _fotoLaporan(),
@@ -242,6 +303,47 @@ class _FotoPenuh extends StatelessWidget {
 }
 
 String _tanggal(DateTime d) => '${d.day}/${d.month}/${d.year}';
+
+Future<bool> _yakinHapus(BuildContext context, String judul) async =>
+    await showFDialog<bool>(
+      context: context,
+      builder: (context, style, animation) => FDialog(
+        style: style,
+        animation: animation,
+        builder: (context, style) => Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('Hapus laporan ini?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Text('"$judul" beserta fotonya akan dihapus dan tidak bisa dikembalikan.'),
+              const SizedBox(height: 24),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  FButton(
+                    variant: FButtonVariant.ghost,
+                    mainAxisSize: MainAxisSize.min,
+                    onPress: () => Navigator.pop(context, false),
+                    child: const Text('Batal'),
+                  ),
+                  const SizedBox(width: 8),
+                  FButton(
+                    variant: FButtonVariant.destructive,
+                    mainAxisSize: MainAxisSize.min,
+                    onPress: () => Navigator.pop(context, true),
+                    child: const Text('Hapus'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ) ??
+    false;
 
 /// Empat langkah status sebagai titik bersambung; langkah yang sudah dilewati berwarna primary.
 class _JejakStatus extends StatelessWidget {
@@ -303,7 +405,7 @@ class DetailLaporanScreen extends StatelessWidget {
         title: const Text('Detail Laporan'),
         prefixes: [FHeaderAction.back(semanticsLabel: 'Kembali', onPress: () => Navigator.pop(context))],
       ),
-      child: DetailLaporan(laporan: laporan),
+      child: DetailLaporan(laporan: laporan, onDihapus: () => Navigator.pop(context)),
     );
   }
 }

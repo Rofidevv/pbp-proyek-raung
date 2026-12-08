@@ -34,6 +34,7 @@ final _laporan = [
   {..._lap(12, 'VL 4A', 'LCD proyektor tidak bisa dimatikan', 'Tombol power tidak merespons sejak kuliah pertama.', 'Menunggu', 'Mendesak', 7), 'foto_url': '/laporan/12/foto'},
   _lap(15, 'VL 4C', 'Lampu depan mati', 'Dua lampu dekat papan tulis mati.', 'Menunggu', 'Mendesak', 5),
   _lap(11, 'VL 4A', 'Stop kontak longgar', 'Colokan di meja dosen mudah lepas.', 'Ditutup', 'Rendah', 2),
+  _lap(14, 'VL 4C', 'Kursi patah 4 buah', 'Empat kursi barisan belakang patah kakinya.', 'Diproses', 'Rendah', 1),
 ];
 
 final _png = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=');
@@ -246,5 +247,115 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.state<ScrollableState>(gulir).position.pixels, sebelum);
     semantik.dispose();
+  });
+
+  testWidgets('Ubah dan Hapus hanya untuk laporan Menunggu milik NIM sendiri', (tester) async {
+    nimSaya = '243401009';
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Lampu depan mati'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah'), findsOneWidget);
+    expect(find.text('Hapus'), findsOneWidget);
+    await tester.tap(find.byIcon(FLucideIcons.arrowLeft));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Kursi patah 4 buah'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah'), findsNothing);
+    expect(find.text('Hapus'), findsNothing);
+    await tester.tap(find.byIcon(FLucideIcons.arrowLeft));
+    await tester.pumpAndSettle();
+
+    nimSaya = '249900001';
+    await tester.tap(find.text('Lampu depan mati'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah'), findsNothing);
+  });
+
+  testWidgets('Ubah mengirim judul baru dan mempertahankan ruang serta urgensi', (tester) async {
+    nimSaya = '243401009';
+    Map<String, dynamic>? terkirim;
+    var lap15 = Map<String, dynamic>.of(_laporan.firstWhere((l) => l['id'] == 15));
+    klien = MockClient((req) async {
+      if (req.url.path == '/laporan/15' && req.method == 'PUT') {
+        terkirim = jsonDecode(req.body);
+        lap15 = {...lap15, ...terkirim!};
+      }
+      if (req.url.path == '/laporan/15') return _balas({...lap15, 'tindak_lanjut': []});
+      if (req.method == 'GET' && req.url.path == '/laporan') {
+        return _balas([for (final l in _laporan) l['id'] == 15 ? lap15 : l]);
+      }
+      return _server(req);
+    });
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lampu depan mati'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ubah'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ubah Laporan'), findsOneWidget);
+
+    await tester.enterText(find.byType(EditableText).first, 'Lampu depan mati dua');
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(terkirim, {
+      'ruang': 'VL 4C',
+      'judul': 'Lampu depan mati dua',
+      'deskripsi': 'Dua lampu dekat papan tulis mati.',
+      'urgensi': 'Mendesak',
+    });
+    expect(find.text('Detail Laporan'), findsOneWidget);
+    expect(find.text('Lampu depan mati dua'), findsOneWidget);
+    expect(find.text('Perubahan tersimpan.'), findsOneWidget);
+  });
+
+  testWidgets('Hapus meminta konfirmasi lalu laporan hilang dari daftar', (tester) async {
+    nimSaya = '243401009';
+    final sisa = [..._laporan];
+    var dihapus = 0;
+    klien = MockClient((req) async {
+      final p = req.url.pathSegments;
+      if (req.method == 'DELETE' && p.length == 2 && p[0] == 'laporan') {
+        dihapus++;
+        final l = sisa.firstWhere((l) => l['id'] == int.parse(p[1]));
+        sisa.remove(l);
+        return _balas(l);
+      }
+      if (req.method == 'GET' && req.url.path == '/laporan') return _balas(sisa);
+      return _server(req);
+    });
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Lampu depan mati'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus laporan ini?'), findsOneWidget);
+
+    await tester.tap(find.text('Batal'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hapus laporan ini?'), findsNothing);
+    expect(find.text('Detail Laporan'), findsOneWidget);
+    expect(dihapus, 0);
+
+    await tester.tap(find.text('Hapus'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hapus').last);
+    await tester.pumpAndSettle();
+
+    expect(dihapus, 1);
+    expect(find.text('Daftar Laporan'), findsOneWidget);
+    expect(find.text('Detail Laporan'), findsNothing);
+    expect(find.text('Lampu depan mati'), findsNothing);
+    expect(find.text('Laporan dihapus.'), findsOneWidget);
   });
 }

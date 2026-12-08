@@ -74,7 +74,7 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
             children: [
               SizedBox(width: 360, child: _daftar(semua, terpilih, berdampingan: true)),
               const FDivider(axis: Axis.vertical),
-              Expanded(child: DetailLaporan(key: ValueKey(terpilih.id), laporan: terpilih)),
+              Expanded(child: DetailLaporan(key: ValueKey(terpilih.id), laporan: terpilih, onDihapus: _muat, onDiubah: _muat)),
             ],
           );
         }

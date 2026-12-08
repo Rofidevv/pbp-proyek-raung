@@ -77,6 +77,14 @@ Future<Laporan> buatLaporan({
 Future<void> unggahFoto(int id, Uint8List data, String tipe) async =>
     _json(await klien.put(_uri('/laporan/$id/foto'), headers: {'content-type': tipe}, body: data));
 
+// PUT mengganti semua kolom; ruang dan urgensi dikirim ulang supaya urgensi dari sarpras tidak kembali ke Sedang.
+Future<Laporan> ubahLaporan(Laporan lama, {required String judul, required String deskripsi}) async =>
+    Laporan.fromJson(_json(await klien.put(
+      _uri('/laporan/${lama.id}'),
+      headers: _jsonHeader,
+      body: jsonEncode({'ruang': lama.ruang, 'judul': judul, 'deskripsi': deskripsi, 'urgensi': lama.urgensi.label}),
+    )));
+
 Future<void> hapusLaporan(int id) async => _json(await klien.delete(_uri('/laporan/$id')));
 
 Future<Laporan> dukung(int id, String nim) async => Laporan.fromJson(_json(await klien.post(
