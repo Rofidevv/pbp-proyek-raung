@@ -2,6 +2,12 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+/// Isi QR pintu: URL web publik `...?ruang=<kode>` (R-13), atau kode polos dari QR lama.
+String kodeDariQr(String isi) {
+  final t = isi.trim();
+  return Uri.tryParse(t)?.queryParameters['ruang'] ?? t;
+}
+
 /// Halaman kamera milik layar Ruang; mengembalikan isi QR.
 class PindaiQrScreen extends StatefulWidget {
   const PindaiQrScreen({super.key});
@@ -29,7 +35,7 @@ class _PindaiQrScreenState extends State<PindaiQrScreen> {
               final kode = capture.barcodes.firstOrNull?.rawValue;
               if (kode == null || _selesai) return;
               _selesai = true;
-              Navigator.pop(context, kode);
+              Navigator.pop(context, kodeDariQr(kode));
             },
           ),
           Center(
