@@ -9,6 +9,7 @@ import '../widgets/label_tingkat.dart';
 import '../widgets/pesan_galat.dart';
 import '../widgets/pilihan.dart';
 import 'detail_laporan_screen.dart';
+import 'rekap_gedung_screen.dart';
 
 // Urgensi tertinggi dulu, lalu yang paling lama menunggu; dukungan tidak ikut supaya laporan lama tidak tersalip.
 int _urutAntrean(Laporan a, Laporan b) {
@@ -147,6 +148,12 @@ class _DasborSarprasScreenState extends State<DasborSarprasScreen> {
       header: FHeader(
         title: const Text('Dasbor Sarpras'),
         suffixes: [
+          if (desktop)
+            FHeaderAction(
+              icon: const Icon(FLucideIcons.building2),
+              semanticsLabel: 'Rekap per gedung',
+              onPress: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RekapGedungScreen())),
+            ),
           FHeaderAction(icon: const Icon(FLucideIcons.refreshCw), semanticsLabel: 'Muat ulang', onPress: _muat),
         ],
       ),

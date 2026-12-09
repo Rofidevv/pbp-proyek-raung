@@ -14,6 +14,8 @@ import 'package:raung/screens/daftar_laporan_screen.dart';
 import 'package:raung/lokal.dart';
 import 'package:raung/screens/detail_laporan_screen.dart';
 import 'package:raung/screens/status_publik_screen.dart';
+import 'package:raung/screens/pindai_qr_screen.dart';
+import 'package:raung/screens/rekap_gedung_screen.dart';
 import 'package:raung/sesi.dart';
 
 const _ruang = [
@@ -119,6 +121,17 @@ MockClient _klienSarpras(List<Map<String, dynamic>> data, List<String> kiriman) 
       return _server(req);
     });
 
+const _gedungK = {'kode': 'KL 2A', 'gedung': 'Gedung K', 'jadwal_pakai': 'Selasa 13.00-15.30', 'status_kelayakan': 'ada_laporan_terbuka'};
+
+MockClient _klienRekap() => MockClient((req) async {
+      final p = req.url.pathSegments;
+      if (req.method == 'GET' && p.length == 1 && p[0] == 'ruang') return _balas([..._ruang, _gedungK]);
+      if (req.method == 'GET' && p.length == 3 && p[1] == 'KL 2A') {
+        return _balas([_lap(20, 'KL 2A', 'Gorden kelas sobek', 'Gorden jendela kiri sobek.', 'Diproses', 'Rendah', 1)]);
+      }
+      return _server(req);
+    });
+
 Future<void> _dukungDenganNim(WidgetTester tester, String nim) async {
   await tester.tap(find.text('LCD proyektor tidak bisa dimatikan'));
   await tester.pumpAndSettle();
@@ -196,6 +209,59 @@ void main() {
     expect(find.text('Ruang tidak ditemukan'), findsOneWidget);
     expect(find.text('VL 4A'), findsNothing);
     expect(find.text('LCD proyektor tidak bisa dimatikan'), findsNothing);
+  });
+
+  test('QR pintu berisi URL web publik ruang dan pemindai membaca kodenya', () {
+    expect(urlRuang('VL 4A'), 'https://rofidevv.github.io/pbp-proyek-raung/?ruang=VL+4A');
+    expect(kodeDariQr(urlRuang('VL 4A')), 'VL 4A');
+    expect(kodeDariQr(' VL 4A\n'), 'VL 4A'); // QR lama berisi kode polos
+  });
+
+  testWidgets('Rekap menghitung laporan terbuka per gedung dan bisa disaring per status', (tester) async {
+    tester.view.physicalSize = const Size(1240, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    klien = _klienRekap();
+    await tester.pumpWidget(const LaporFasApp(home: RekapGedungScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('Gedung V · 5 laporan'), findsOneWidget); // #11 Ditutup tidak dihitung
+    expect(find.text('Gedung K · 1 laporan'), findsOneWidget);
+
+    await tester.tap(find.text('Menunggu'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gedung V · 2 laporan'), findsOneWidget);
+    expect(find.text('Gedung K · 0 laporan'), findsOneWidget);
+
+    await tester.tap(find.text('Diproses'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gedung V · 1 laporan'), findsOneWidget);
+    expect(find.text('Gedung K · 1 laporan'), findsOneWidget);
+  });
+
+  testWidgets('Cetak QR satu halaman per ruang terpilih; tanpa pilihan menampilkan pesan', (tester) async {
+    tester.view.physicalSize = const Size(1240, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    klien = _klienRekap();
+    final halaman = <int>[];
+    final asli = cetakPdf;
+    addTearDown(() => cetakPdf = asli);
+    cetakPdf = (doc) async {
+      await doc.save(); // memastikan QR benar-benar dirender
+      halaman.add(doc.document.pdfPageList.pages.length);
+    };
+    await tester.pumpWidget(const LaporFasApp(home: RekapGedungScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cetak QR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pilih ruang atau gedung terlebih dahulu'), findsOneWidget);
+    expect(halaman, isEmpty);
+    await tester.tap(find.text('Gedung V · 5 laporan'));
+    await tester.tap(find.text('KL 2A'));
+    await tester.pump();
+    await tester.tap(find.text('Cetak QR'));
+    await tester.pumpAndSettle();
+    expect(halaman, [3]); // VL 4A + VL 4C dari gedung, KL 2A dari ruang
   });
 
   testWidgets('enam layar bisa dibuka', (tester) async {
