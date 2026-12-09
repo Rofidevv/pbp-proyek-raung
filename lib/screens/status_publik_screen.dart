@@ -1,15 +1,20 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
 import '../models.dart';
 import '../widgets/pelat_ruang.dart';
+import '../widgets/label_tingkat.dart';
 import '../widgets/pesan_galat.dart';
 
 class StatusPublikScreen extends StatefulWidget {
-  const StatusPublikScreen({super.key});
+  /// Kode dari ?ruang= di URL web (R-12); null = semua ruang.
+  final String? ruang;
+
+  const StatusPublikScreen({super.key, this.ruang});
 
   @override
   State<StatusPublikScreen> createState() => _StatusPublikScreenState();
@@ -37,8 +42,11 @@ class _StatusPublikScreenState extends State<StatusPublikScreen> {
 
   Future<void> _muat() async {
     try {
-      final ruang = await ambilRuang();
-      final laporan = await ambilLaporan();
+      final kode = widget.ruang;
+      var ruang = await ambilRuang();
+      if (kode != null) ruang = [for (final r in ruang) if (r.kode == kode) r];
+      // Kontrak R-12: GET /ruang/{kode}/laporan, hanya untuk ruang yang dikenal (selain itu server membalas 404).
+      final laporan = kode == null ? await ambilLaporan() : ruang.isEmpty ? <Laporan>[] : await ambilLaporanRuang(kode);
       if (!mounted) return;
       setState(() {
         _ruang = ruang;
@@ -81,11 +89,21 @@ class _StatusPublikScreenState extends State<StatusPublikScreen> {
                               padding: const EdgeInsets.symmetric(vertical: 10),
                               child: Row(
                                 children: [
-                                  Expanded(child: Text(l.judul, style: const TextStyle(fontSize: 14))),
-                                  Text(
-                                    '${l.dukungan} mengalami',
-                                    style: TextStyle(fontSize: 14, color: c.mutedForeground),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(l.judul, style: const TextStyle(fontSize: 14)),
+                                        // Matriks R-09 web: Detail tidak ada, jadi status, urgensi, dan dukungan tampil di daftar.
+                                        Text(
+                                          '${l.status.label} · ${l.dukungan} mengalami',
+                                          style: TextStyle(fontSize: 14, color: c.mutedForeground),
+                                        ),
+                                      ],
+                                    ),
                                   ),
+                                  const SizedBox(width: 12),
+                                  LabelTingkat(l.urgensi.label, tingkat: l.urgensi.index),
                                 ],
                               ),
                             ),
@@ -121,17 +139,23 @@ class _StatusPublikScreenState extends State<StatusPublikScreen> {
           ? PesanGalat(_galat!, onCobaLagi: _muat)
           : ruang == null
               ? const Center(child: FCircularProgress())
-              : ListView(
-                  children: [
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final kolom = (constraints.maxWidth / 296).floor().clamp(1, 4);
-                        final w = (constraints.maxWidth - 16 * (kolom - 1)) / kolom;
-                        return Wrap(spacing: 16, runSpacing: 16, children: [for (final r in ruang) _kartu(r, w)]);
-                      },
+              : ruang.isEmpty
+                  ? Center(child: Text('Ruang tidak ditemukan', style: TextStyle(color: context.theme.colors.mutedForeground)))
+                  : ListView(
+                      children: [
+                        if (kIsWeb) ...[
+                          Text('Lapor lewat aplikasi LaporFas di Android.', style: TextStyle(color: context.theme.colors.mutedForeground)),
+                          const SizedBox(height: 16),
+                        ],
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final kolom = (constraints.maxWidth / 296).floor().clamp(1, 4);
+                            final w = (constraints.maxWidth - 16 * (kolom - 1)) / kolom;
+                            return Wrap(spacing: 16, runSpacing: 16, children: [for (final r in ruang) _kartu(r, w)]);
+                          },
+                        ),
+                      ],
                     ),
-                  ],
-                ),
     );
   }
 }
