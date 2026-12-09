@@ -53,6 +53,10 @@ jobs:
     if: github.event_name == 'push'
     needs: [flutter, backend]
     runs-on: ubuntu-latest
+    # Satu deploy Pages sekaligus; deploy yang sedang jalan tidak dibatalkan.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     permissions:
       contents: read
       pages: write
