@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../lokal.dart';
 import '../models.dart';
 import '../sesi.dart';
 import '../widgets/pelat_ruang.dart';
@@ -95,27 +96,32 @@ class _FormLaporScreenState extends State<FormLaporScreen> {
     final nim = await mintaNim(context);
     if (nim == null || !mounted) return;
     setState(() => _mengirim = true);
+    final t = Tertunda(
+      id: DateTime.now().microsecondsSinceEpoch,
+      ruang: widget.ruang!.kode,
+      judul: _judul.text.trim(),
+      deskripsi: _deskripsi.text.trim(),
+      nim: nim,
+      tipe: _tipeFoto(_foto!),
+      foto: _bytes!,
+    );
     try {
-      final lap = await buatLaporan(
-        ruang: widget.ruang!.kode,
-        judul: _judul.text.trim(),
-        deskripsi: _deskripsi.text.trim(),
-        nim: nim,
-      );
-      try {
-        final foto = _foto!;
-        final tipe = _tipeFoto(foto);
-        await unggahFoto(lap.id, _bytes!, tipe);
-      } catch (_) {
-        // Laporan tanpa foto tidak boleh tertinggal.
-        await hapusLaporan(lap.id);
-        rethrow;
-      }
+      final lap = await kirimTertunda(t);
       if (!mounted) return;
       showFToast(context: context, title: const Text('Laporan tersimpan.'));
       Navigator.pop(context, lap);
     } catch (e) {
-      if (mounted) showFToast(context: context, title: Text(pesanGalat(e)));
+      // Ditolak server sebelum laporan dibuat: tetap di form supaya isinya bisa diperbaiki.
+      if (e is ApiGagal && t.laporanId == null) {
+        if (mounted) showFToast(context: context, title: Text(e.pesan));
+        return;
+      }
+      t.galat = pesanGalat(e);
+      tambahAntrean(t);
+      if (mounted) {
+        showFToast(context: context, title: const Text('Laporan masuk antrean Menunggu dikirim.'));
+        Navigator.pop(context);
+      }
     } finally {
       if (mounted) setState(() => _mengirim = false);
     }

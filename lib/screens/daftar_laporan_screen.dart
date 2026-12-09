@@ -2,6 +2,7 @@ import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api.dart';
+import '../lokal.dart';
 import '../models.dart';
 import '../sesi.dart';
 import '../widgets/baris_laporan.dart';
@@ -22,6 +23,8 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
   int? _terpilihId;
   StatusLaporan? _status; // null = semua
   Urgensi? _urgensi; // null = semua
+  bool _luring = false;
+  late final _dengar = Listenable.merge([ruangAktif, antrean]);
 
   @override
   void initState() {
@@ -40,9 +43,24 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
     setState(() => _galat = null);
     try {
       final semua = await ambilLaporan();
-      if (mounted) setState(() => _semua = semua);
+      if (mounted) {
+        setState(() {
+          _semua = semua;
+          _luring = false;
+        });
+      }
     } catch (e) {
-      if (mounted) setState(() => _galat = pesanGalat(e));
+      final lama = laporanTersimpan();
+      if (mounted) {
+        setState(() {
+          if (lama == null) {
+            _galat = pesanGalat(e);
+          } else {
+            _semua = lama;
+            _luring = true;
+          }
+        });
+      }
     }
   }
 
@@ -107,8 +125,47 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
       ..sort((a, b) => b.diubahPada.compareTo(a.diubahPada));
     final redup = context.theme.colors.mutedForeground;
     const judulBagian = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
+    final tunda = antrean.value;
     return ListView(
       children: [
+        if (_luring) ...[
+          Row(
+            children: [
+              Icon(FLucideIcons.wifiOff, size: 16, color: redup),
+              const SizedBox(width: 8),
+              Text('Luring - data terakhir', style: TextStyle(color: redup)),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (tunda.isNotEmpty) ...[
+          Row(
+            children: [
+              const Text('Menunggu dikirim', style: judulBagian),
+              const SizedBox(width: 8),
+              FBadge(variant: FBadgeVariant.secondary, child: Text('${tunda.length}')),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FTileGroup(
+            children: [
+              for (final t in tunda)
+                FTile(
+                  title: Text(t.judul, maxLines: 2, overflow: TextOverflow.ellipsis),
+                  subtitle: Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      FBadge(variant: FBadgeVariant.secondary, child: Text(t.ruang)),
+                      if (t.galat case final g?) Text(g, style: TextStyle(color: context.theme.colors.error)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 24),
+        ],
         if (hpAndroid) ...[
           Row(
             children: [
@@ -194,7 +251,7 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
           FHeaderAction(icon: const Icon(FLucideIcons.refreshCw), semanticsLabel: 'Muat ulang', onPress: _muat),
         ],
       ),
-      child: ListenableBuilder(listenable: ruangAktif, builder: (context, _) => _isi()),
+      child: ListenableBuilder(listenable: _dengar, builder: (context, _) => _isi()),
     );
   }
 }

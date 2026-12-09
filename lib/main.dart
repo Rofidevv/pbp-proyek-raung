@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:path_provider/path_provider.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,9 +8,21 @@ import 'screens/dasbor_sarpras_screen.dart';
 import 'screens/daftar_laporan_screen.dart';
 import 'screens/ruang_screen.dart';
 import 'screens/status_publik_screen.dart';
+import 'lokal.dart';
+import 'sesi.dart';
 import 'tema.dart';
 
-void main() => runApp(const LaporFasApp());
+Future<void> main() async {
+  if (hpAndroid) {
+    WidgetsFlutterBinding.ensureInitialized();
+    folderLokal = await getApplicationSupportDirectory();
+    nimSaya = bacaLokal('nim.txt');
+    muatAntrean();
+    // AC R-08: dicoba tiap 5 detik, jadi terkirim ≤ 10 detik setelah jaringan kembali.
+    Timer.periodic(const Duration(seconds: 5), (_) => kirimAntrean());
+  }
+  runApp(const LaporFasApp());
+}
 
 class LaporFasApp extends StatelessWidget {
   const LaporFasApp({super.key});

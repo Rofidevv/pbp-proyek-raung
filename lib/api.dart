@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'lokal.dart';
 import 'models.dart';
 
 const apiBase = String.fromEnvironment('API', defaultValue: 'https://pbp-proyek-raung.onrender.com');
@@ -42,8 +43,17 @@ dynamic _json(http.Response r) {
 Future<List<Ruang>> ambilRuang() async =>
     [for (final j in _json(await klien.get(_uri('/ruang')))) Ruang.fromJson(j)];
 
-Future<List<Laporan>> ambilLaporan() async =>
-    [for (final j in _json(await klien.get(_uri('/laporan')))) Laporan.fromJson(j)];
+// Disimpan untuk Daftar saat luring (R-08).
+Future<List<Laporan>> ambilLaporan() async {
+  final isi = _json(await klien.get(_uri('/laporan')));
+  tulisLokal('laporan.json', jsonEncode(isi));
+  return [for (final j in isi) Laporan.fromJson(j)];
+}
+
+List<Laporan>? laporanTersimpan() {
+  final teks = bacaLokal('laporan.json');
+  return teks == null ? null : [for (final j in jsonDecode(teks)) Laporan.fromJson(j)];
+}
 
 Future<List<Laporan>> ambilLaporanRuang(String kode) async => [
       for (final j in _json(await klien.get(_uri('/ruang/${Uri.encodeComponent(kode)}/laporan'))))
