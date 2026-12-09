@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'lokal.dart';
+
 // Kamera, foto, dan dukungan hanya di Android (lihat docs/matriks-fitur-platform.md).
 bool get hpAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -9,7 +11,7 @@ bool get hpAndroid => !kIsWeb && defaultTargetPlatform == TargetPlatform.android
 bool get desktop =>
     !kIsWeb && const {TargetPlatform.windows, TargetPlatform.linux, TargetPlatform.macOS}.contains(defaultTargetPlatform);
 
-// shortcut: NIM hanya diingat selama aplikasi terbuka; simpan ke penyimpanan lokal di R-08
+// Disimpan ke berkas lokal (R-08); main() memuatnya.
 String? nimSaya;
 
 final didukungSaya = <int>{};
@@ -72,5 +74,6 @@ Future<String?> mintaNim(BuildContext context) async {
       ),
     ),
   );
+  if (nim != null) tulisLokal('nim.txt', nim);
   return nimSaya = nim ?? nimSaya;
 }

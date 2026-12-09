@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 
 import 'package:forui/forui.dart';
@@ -10,6 +11,7 @@ import 'package:http/testing.dart';
 import 'package:raung/api.dart';
 import 'package:raung/main.dart';
 import 'package:raung/screens/daftar_laporan_screen.dart';
+import 'package:raung/lokal.dart';
 import 'package:raung/screens/detail_laporan_screen.dart';
 import 'package:raung/sesi.dart';
 
@@ -132,6 +134,47 @@ void main() {
     nimSaya = null;
     didukungSaya.clear();
     ruangAktif.value = null;
+    folderLokal = null;
+    antrean.value = [];
+  });
+
+  testWidgets('Daftar luring menampilkan data terakhir berlabel Luring - data terakhir', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('laporfas_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    folderLokal = dir;
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+
+    klien = MockClient((_) async => throw http.ClientException('luring'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Luring - data terakhir'), findsOneWidget);
+    expect(find.text('Lampu depan mati'), findsOneWidget);
+  });
+
+  testWidgets('antrean Menunggu dikirim tampil di Daftar dengan pesan error', (tester) async {
+    antrean.value = [
+      Tertunda(
+        id: 1,
+        ruang: 'VL 4A',
+        judul: 'Kran bocor',
+        deskripsi: 'Kran wastafel menetes terus.',
+        nim: '243401009',
+        tipe: 'image/png',
+        foto: Uint8List(0),
+        galat: 'Tidak bisa menghubungi server. Periksa koneksi.',
+      ),
+    ];
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Menunggu dikirim'), findsOneWidget);
+    expect(find.text('Kran bocor'), findsOneWidget);
+    expect(find.text('Tidak bisa menghubungi server. Periksa koneksi.'), findsOneWidget);
   });
 
   testWidgets('enam layar bisa dibuka', (tester) async {
