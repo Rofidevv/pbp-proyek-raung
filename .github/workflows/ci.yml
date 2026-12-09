@@ -47,3 +47,29 @@ jobs:
       - run: curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+
+  # Web publik R-12 di GitHub Pages; hanya push ke main yang lulus kedua job.
+  web:
+    if: github.event_name == 'push'
+    needs: [flutter, backend]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+      - run: flutter build web --release --base-href /pbp-proyek-raung/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/web
+      - id: deploy
+        uses: actions/deploy-pages@v5

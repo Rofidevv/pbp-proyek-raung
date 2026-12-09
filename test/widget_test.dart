@@ -13,6 +13,7 @@ import 'package:raung/main.dart';
 import 'package:raung/screens/daftar_laporan_screen.dart';
 import 'package:raung/lokal.dart';
 import 'package:raung/screens/detail_laporan_screen.dart';
+import 'package:raung/screens/status_publik_screen.dart';
 import 'package:raung/sesi.dart';
 
 const _ruang = [
@@ -175,6 +176,26 @@ void main() {
     expect(find.text('Menunggu dikirim'), findsOneWidget);
     expect(find.text('Kran bocor'), findsOneWidget);
     expect(find.text('Tidak bisa menghubungi server. Periksa koneksi.'), findsOneWidget);
+  });
+
+  testWidgets('web publik ?ruang= hanya menampilkan laporan terbuka ruang itu tanpa tombol', (tester) async {
+    await tester.pumpWidget(const LaporFasApp(home: StatusPublikScreen(ruang: 'VL 4A')));
+    await tester.pumpAndSettle();
+    expect(find.text('LCD proyektor tidak bisa dimatikan'), findsOneWidget);
+    expect(find.text('Kipas angin berisik'), findsOneWidget);
+    expect(find.text('Menunggu · 7 mengalami'), findsOneWidget);
+    expect(find.text('Stop kontak longgar'), findsNothing);
+    expect(find.text('Lampu depan mati'), findsNothing);
+    expect(find.text('VL 4C'), findsNothing);
+    expect(find.byType(FButton), findsNothing);
+  });
+
+  testWidgets('web publik kode ruang tak dikenal menampilkan Ruang tidak ditemukan', (tester) async {
+    await tester.pumpWidget(const LaporFasApp(home: StatusPublikScreen(ruang: 'VL 5J')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ruang tidak ditemukan'), findsOneWidget);
+    expect(find.text('VL 4A'), findsNothing);
+    expect(find.text('LCD proyektor tidak bisa dimatikan'), findsNothing);
   });
 
   testWidgets('enam layar bisa dibuka', (tester) async {

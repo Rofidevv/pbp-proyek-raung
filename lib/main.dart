@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:forui/forui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,11 +22,14 @@ Future<void> main() async {
     // AC R-08: dicoba tiap 5 detik, jadi terkirim ≤ 10 detik setelah jaringan kembali.
     Timer.periodic(const Duration(seconds: 5), (_) => kirimAntrean());
   }
-  runApp(const LaporFasApp());
+  // Web publik (R-12) hanya Status Publik; QR pintu membuka ?ruang=<kode>.
+  runApp(LaporFasApp(home: kIsWeb ? StatusPublikScreen(ruang: Uri.base.queryParameters['ruang']) : const Beranda()));
 }
 
 class LaporFasApp extends StatelessWidget {
-  const LaporFasApp({super.key});
+  const LaporFasApp({super.key, this.home = const Beranda()});
+
+  final Widget home;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +44,7 @@ class LaporFasApp extends StatelessWidget {
         data: Theme.brightnessOf(context) == Brightness.light ? terang : gelap,
         child: FToaster(child: child!),
       ),
-      home: const Beranda(),
+      home: home,
     );
   }
 }
