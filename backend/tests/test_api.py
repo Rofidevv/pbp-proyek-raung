@@ -227,7 +227,3 @@ def test_seed(klien):
         seed.isi(db)
     assert klien.get("/ringkasan").json()["total"] == 12
     assert len(klien.get("/ruang").json()) == 6
-
-
-def test_sementara_merah():
-    assert False
