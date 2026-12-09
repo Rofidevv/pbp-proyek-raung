@@ -39,6 +39,7 @@ dependencies:
   mobile_scanner: ^7.5.0
   forui: 0.27.7
   material_ui: ^1.11.1
+  path_provider: ^2.1.6
 
 dev_dependencies:
   flutter_test:
