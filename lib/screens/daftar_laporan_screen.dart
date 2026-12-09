@@ -6,6 +6,7 @@ import '../models.dart';
 import '../sesi.dart';
 import '../widgets/baris_laporan.dart';
 import '../widgets/pesan_galat.dart';
+import '../widgets/pilihan.dart';
 import 'detail_laporan_screen.dart';
 
 class DaftarLaporanScreen extends StatefulWidget {
@@ -19,6 +20,8 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
   List<Laporan>? _semua;
   String? _galat;
   int? _terpilihId;
+  StatusLaporan? _status; // null = semua
+  Urgensi? _urgensi; // null = semua
 
   @override
   void initState() {
@@ -48,11 +51,46 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
     if (mounted) setState(() {});
   }
 
-  Widget _daftar(List<Laporan> semua, Laporan terpilih, {required bool berdampingan}) {
+  List<Widget> _filter({required bool berdampingan}) {
+    Widget grup(List<Widget> chip) => berdampingan
+        ? Wrap(spacing: 8, runSpacing: 8, children: chip)
+        : SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final (i, c) in chip.indexed) ...[if (i > 0) const SizedBox(width: 8), c],
+              ],
+            ),
+          );
+    final ruang = ruangAktif.value;
+    return [
+      grup([
+        pilihan('Semua status', terpilih: _status == null, onPress: () => setState(() => _status = null)),
+        for (final s in StatusLaporan.values)
+          pilihan(s.label, terpilih: _status == s, onPress: () => setState(() => _status = s)),
+      ]),
+      const SizedBox(height: 8),
+      grup([
+        pilihan('Semua urgensi', terpilih: _urgensi == null, onPress: () => setState(() => _urgensi = null)),
+        for (final u in Urgensi.values.reversed)
+          pilihan(u.label, terpilih: _urgensi == u, onPress: () => setState(() => _urgensi = u)),
+      ]),
+      // Daftar tidak memegang daftar ruang, jadi baris ini hanya muncul saat ada ruang aktif.
+      if (ruang != null) ...[
+        const SizedBox(height: 8),
+        grup([
+          pilihan('Semua ruang', terpilih: false, onPress: () => ruangAktif.value = null),
+          pilihan(ruang, terpilih: true, onPress: () {}),
+        ]),
+      ],
+    ];
+  }
+
+  Widget _daftar(List<Laporan> semua, List<Laporan> tersaring, Laporan? terpilih, {required bool berdampingan}) {
     FTile baris(Laporan l, {String? keterangan}) => barisLaporan(
           l,
           keterangan: keterangan,
-          terpilih: berdampingan && l.id == terpilih.id,
+          terpilih: berdampingan && l.id == terpilih?.id,
           onPress: berdampingan
               ? () => setState(() => _terpilihId = l.id)
               : () async {
@@ -104,7 +142,12 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
           const Text('Semua laporan', style: judulBagian),
           const SizedBox(height: 12),
         ],
-        FTileGroup(children: [for (final l in semua) baris(l)]),
+        ..._filter(berdampingan: berdampingan),
+        const SizedBox(height: 16),
+        if (tersaring.isEmpty)
+          Text('Tidak ada laporan untuk filter ini', style: TextStyle(color: redup))
+        else
+          FTileGroup(children: [for (final l in tersaring) baris(l)]),
       ],
     );
   }
@@ -114,20 +157,30 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
     if (_galat != null) return PesanGalat(_galat!, onCobaLagi: _muat);
     if (semua == null) return const Center(child: FCircularProgress());
     if (semua.isEmpty) return const Center(child: Text('Belum ada laporan.'));
-    final terpilih = semua.firstWhere((l) => l.id == _terpilihId, orElse: () => semua.first);
+    final ruang = ruangAktif.value;
+    final tersaring = [
+      for (final l in semua)
+        if ((_status == null || l.status == _status) &&
+            (_urgensi == null || l.urgensi == _urgensi) &&
+            (ruang == null || l.ruang == ruang))
+          l,
+    ];
+    final terpilih = tersaring.where((l) => l.id == _terpilihId).firstOrNull ?? tersaring.firstOrNull;
     return LayoutBuilder(
       builder: (context, constraints) {
         // Kartu #18: >= 840 berdampingan; di bawahnya (termasuk 600-839) satu panel.
         if (constraints.maxWidth >= 840) {
           return Row(
             children: [
-              SizedBox(width: 360, child: _daftar(semua, terpilih, berdampingan: true)),
+              SizedBox(width: 360, child: _daftar(semua, tersaring, terpilih, berdampingan: true)),
               const FDivider(axis: Axis.vertical),
-              Expanded(child: DetailLaporan(key: ValueKey(terpilih.id), laporan: terpilih)),
+              Expanded(
+                child: terpilih == null ? const SizedBox() : DetailLaporan(key: ValueKey(terpilih.id), laporan: terpilih),
+              ),
             ],
           );
         }
-        return _daftar(semua, terpilih, berdampingan: false);
+        return _daftar(semua, tersaring, terpilih, berdampingan: false);
       },
     );
   }
@@ -141,7 +194,7 @@ class _DaftarLaporanScreenState extends State<DaftarLaporanScreen> {
           FHeaderAction(icon: const Icon(FLucideIcons.refreshCw), semanticsLabel: 'Muat ulang', onPress: _muat),
         ],
       ),
-      child: _isi(),
+      child: ListenableBuilder(listenable: ruangAktif, builder: (context, _) => _isi()),
     );
   }
 }

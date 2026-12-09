@@ -75,12 +75,18 @@ class _RuangScreenState extends State<RuangScreen> {
     }
   }
 
+  // Kode QR yang tidak dikenali tidak mengganti ruang aktif.
+  void _pilih(String kode) {
+    if (_ruang.any((r) => r.kode == kode)) ruangAktif.value = kode;
+    _buka(kode);
+  }
+
   Future<void> _pindai() async {
     final hasil = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => const PindaiQrScreen()),
     );
-    if (hasil != null && mounted) _buka(hasil.trim());
+    if (hasil != null && mounted) _pilih(hasil.trim());
   }
 
   void _cobaLagi() {
@@ -163,7 +169,7 @@ class _RuangScreenState extends State<RuangScreen> {
           child: FButton(
             variant: r.kode == _kode ? FButtonVariant.primary : FButtonVariant.secondary,
             mainAxisSize: MainAxisSize.min,
-            onPress: () => _buka(r.kode),
+            onPress: () => _pilih(r.kode),
             child: Text(r.kode),
           ),
         ),

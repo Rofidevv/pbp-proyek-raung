@@ -17,6 +17,9 @@ final didukungSaya = <int>{};
 // Dinaikkan Detail setelah laporan ditutup, diubah, atau dihapus; tab Ruang dan Daftar (IndexedStack, tidak dimuat ulang saat pindah tab) mendengarnya.
 final laporanBerubah = ValueNotifier(0);
 
+// Ruang aktif hasil pindai QR atau chip di layar Ruang; null = semua ruang. Daftar menyaring dengannya (R-06).
+final ruangAktif = ValueNotifier<String?>(null);
+
 Future<String?> mintaNim(BuildContext context) async {
   if (nimSaya != null) return nimSaya;
   final formKey = GlobalKey<FormState>();

@@ -131,6 +131,7 @@ void main() {
     klien = MockClient(_server);
     nimSaya = null;
     didukungSaya.clear();
+    ruangAktif.value = null;
   });
 
   testWidgets('enam layar bisa dibuka', (tester) async {
@@ -303,6 +304,8 @@ void main() {
     await tester.tap(find.byIcon(FLucideIcons.arrowLeft));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Kursi patah 4 buah'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kursi patah 4 buah'));
     await tester.pumpAndSettle();
     expect(find.text('Ubah'), findsNothing);
@@ -530,6 +533,89 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Kipas angin berisik'), findsNothing);
     expect(find.text('LCD proyektor tidak bisa dimatikan'), findsOneWidget);
+  });
+
+  testWidgets('Filter Menunggu di Daftar bertahan setelah Detail dibuka lalu ditutup', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final menunggu = find.widgetWithText(FButton, 'Menunggu');
+    bool terpilih(Finder f) => tester.widget<FButton>(f).variant == FButtonVariant.primary;
+
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+    await tester.tap(menunggu);
+    await tester.pumpAndSettle();
+    expect(find.text('Kipas angin berisik'), findsNothing);
+    expect(find.text('Kursi patah 4 buah'), findsNothing);
+    expect(find.text('Lampu depan mati'), findsOneWidget);
+
+    await tester.tap(find.text('Lampu depan mati'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail Laporan'), findsOneWidget);
+    await tester.tap(find.byIcon(FLucideIcons.arrowLeft));
+    await tester.pumpAndSettle();
+
+    expect(terpilih(menunggu), isTrue);
+    expect(find.text('Kipas angin berisik'), findsNothing);
+    expect(find.text('Lampu depan mati'), findsOneWidget);
+  });
+
+  testWidgets('Ruang aktif sama di Daftar dan Ruang sampai Semua ruang ditekan', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final vl4c = find.widgetWithText(FButton, 'VL 4C');
+
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+    await tester.tap(vl4c);
+    await tester.pumpAndSettle();
+    expect(find.text('Lampu depan mati'), findsOneWidget);
+
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FButton>(vl4c).variant, FButtonVariant.primary);
+    expect(find.text('LCD proyektor tidak bisa dimatikan'), findsNothing);
+    expect(find.text('Lampu depan mati'), findsOneWidget);
+
+    await tester.tap(find.text('Lampu depan mati'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(FLucideIcons.arrowLeft));
+    await tester.pumpAndSettle();
+    expect(find.text('LCD proyektor tidak bisa dimatikan'), findsNothing);
+
+    await tester.tap(find.text('Ruang'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lampu depan mati'), findsOneWidget);
+    expect(find.text('LCD proyektor tidak bisa dimatikan'), findsNothing);
+
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FButton, 'Semua ruang'));
+    await tester.pumpAndSettle();
+    expect(find.text('LCD proyektor tidak bisa dimatikan'), findsOneWidget);
+    expect(vl4c, findsNothing);
+  });
+
+  testWidgets('Filter tanpa hasil menampilkan Tidak ada laporan untuk filter ini', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const LaporFasApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Daftar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FButton, 'Ditutup'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FButton, 'Mendesak'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Tidak ada laporan untuk filter ini'), findsOneWidget);
+    expect(find.byType(DetailLaporan), findsNothing);
   });
 
   group('Dasbor Sarpras desktop', () {
