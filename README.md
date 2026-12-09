@@ -75,7 +75,7 @@ Papan Scrum: <https://github.com/users/Rofidevv/projects/2>
 
 Lima kolom: Product backlog, Sprint ini, Sedang dikerjakan, Dicek, Selesai. 
 
-Product backlog berisi 13 user story (R-01 sampai R-13), kartu Sprint 1 (S1-01 sampai S1-06), dan kartu teknis Sprint 3 (S3-01). Field **Sprint** di papan (Sprint 1, Sprint 2, Sprint 3) mencatat sprint tempat kartu dikerjakan; kolom Sprint ini dipakai ulang setiap sprint.
+Product backlog berisi 13 user story (R-01 sampai R-13), kartu Sprint 1 (S1-01 sampai S1-06), dan kartu teknis Sprint 3 (S3-01) dan Sprint 4 (S4-01). Field **Sprint** di papan (Sprint 1 sampai Sprint 4) mencatat sprint tempat kartu dikerjakan; kolom Sprint ini dipakai ulang setiap sprint.
 
 ## 8. Sprint
 
@@ -126,6 +126,24 @@ Setiap kartu mengikuti Definition of Done (bagian 10). Kartu yang belum memenuhi
 | #10 | R-10 Antrean prioritas sarpras dan tindak lanjut | Antrean terurut Mendesak, Sedang, Rendah, lalu yang paling lama menunggu; urgensi final tersimpan dan laporan langsung pindah posisi tanpa reload; tindak lanjut dengan catatan kosong ditolak dengan "Catatan tindak lanjut wajib diisi". |
 | #11 | R-11 Kabar status dan tutup laporan sendiri | Laporan yang menjadi Selesai muncul di "Kabar" dengan status dan tanggal perubahan; "Tutup laporan" hanya aktif untuk laporan milik NIM sendiri yang Selesai; setelah ditutup status menjadi Ditutup, laporan hilang dari daftar terbuka, dan tombol tidak bisa ditekan lagi. |
 | #20 | S3-01 Rapikan dan bekukan skema database | Kolom `foto_url` dihapus (API menghitungnya dari foto, sehingga `PUT` tidak lagi mengosongkannya); CHECK pada `status`, `urgensi`, `status_kelayakan`; index dan `ON DELETE CASCADE` pada kedua FK; `status_kelayakan` `ada_laporan_terbuka` dihitung dari laporan yang belum Ditutup; Neon diisi ulang lewat seed; `pytest` dan `flutter test` lulus; skema tidak berubah lagi tanpa kartu baru. |
+
+Setiap kartu mengikuti Definition of Done (bagian 10). Kartu yang belum memenuhinya di akhir sprint kembali ke Product backlog.
+
+### Sprint 4
+
+**Tanggal:** 9 Desember 2026 (satu hari).
+
+**Sprint goal:** Mahasiswa tidak kehilangan filter dan ruang aktif saat berpindah layar, dan tetap bisa membuka daftar terakhir serta membuat laporan saat luring. Tamu melihat status ruang lewat web publik tanpa instalasi, dan sarpras punya rekap per gedung serta QR pintu yang siap dicetak. Backend live selalu menjalankan `main` terbaru, dan setiap perubahan dicek otomatis.
+
+**Sprint backlog** (kartu fitur dan kartu teknis):
+
+| Kartu | Pekerjaan | Selesai bila |
+| --- | --- | --- |
+| #6 | R-06 Filter dan ruang aktif bertahan lintas layar | Filter `Menunggu` yang dipilih di Daftar masih terpilih setelah membuka Detail lalu kembali; ruang aktif hasil pindai QR sama di Daftar dan Detail Ruang sampai QR lain dipindai atau "Semua ruang" ditekan; filter tanpa hasil menampilkan "Tidak ada laporan untuk filter ini". |
+| #8 | R-08 Daftar luring dan antrean laporan tertunda | Setelah daftar pernah dimuat, membuka aplikasi tanpa jaringan menampilkan daftar terakhir berlabel "Luring - data terakhir"; laporan yang dibuat saat luring masuk antrean "Menunggu dikirim" dan terkirim paling lambat 10 detik setelah jaringan kembali; laporan yang gagal tetap di antrean dengan pesan error, tidak hilang dan tidak terduplikasi saat dicoba lagi. |
+| #12 | R-12 Web publik baca-saja status ruang | Halaman web publik terbuka tanpa login dan menampilkan status kelayakan ruang serta laporan yang belum Ditutup; tidak ada tombol tambah, ubah, hapus, atau dukungan; `?ruang=VL+5J` hanya menampilkan laporan `VL 5J`, dan kode ruang yang tidak dikenal menampilkan "Ruang tidak ditemukan". |
+| #13 | R-13 Rekap per gedung dan cetak QR pintu | Rekap menampilkan jumlah laporan terbuka per gedung dan bisa disaring per status; "Cetak QR" menghasilkan satu halaman per ruang berisi kode ruang dan QR-nya; mencetak tanpa ruang terpilih menampilkan "Pilih ruang atau gedung terlebih dahulu". |
+| #27 | S4-01 Deploy otomatis backend dan CI | GitHub Actions menjalankan `flutter analyze`, `flutter test`, dan `python -m pytest` pada setiap pull request dan push ke `main`, dan langkah yang gagal membuat run gagal; run pertama di `main` lulus; push ke `main` yang lulus CI ter-deploy ke Render tanpa langkah manual. |
 
 Setiap kartu mengikuti Definition of Done (bagian 10). Kartu yang belum memenuhinya di akhir sprint kembali ke Product backlog.
 
